@@ -1,32 +1,185 @@
 from machine import I2C, Pin, PWM
+import machine
 from microdot_asyncio import Microdot, Response, send_file
 from microdot_utemplate import render_template
 from microdot_asyncio_websocket import with_websocket
+import network
 import uasyncio as asyncio
-from config import Config as CFG
+import gc
+from config import Config as CFG, save_settings
+
+SETUP_MODE = not CFG.is_configured()
 
 # Initialize MicroDot
 app = Microdot()
 Response.default_content_type = 'text/html'
 
-i2c = I2C(0, scl=Pin(CFG.I2C_SCL_PIN), sda=Pin(CFG.I2C_SDA_PIN), freq=400000)
+i2c = None
+if not SETUP_MODE:
+    i2c = I2C(0, scl=Pin(CFG.I2C_SCL_PIN), sda=Pin(CFG.I2C_SDA_PIN),
+              freq=400000)
 
-# root route
-@app.route('/')
-async def index(request):
-    return render_template('index.html')
 
-# WebSocket request handler
-@app.route('/ws')
-@with_websocket
-async def ws_request_handler(request, ws):
-    #print("read /ws")
-    global azimuth
-    global target
-    while True:
-        data = await ws.receive()
-        # TODO handle data here
-        await ws.send(str(data))
+def current_settings():
+    ssid = CFG.WIFI_SSID
+    password = CFG.WIFI_PASSWD
+    if ssid == 'Your_WiFi_SSID':
+        ssid = ''
+    if password == 'Your_WiFi_password':
+        password = ''
+    return {
+        'WIFI_SSID': ssid,
+        'WIFI_PASSWD': password,
+        'HOSTNAME': CFG.HOSTNAME,
+        'I2C_SCL_PIN': CFG.I2C_SCL_PIN,
+        'I2C_SDA_PIN': CFG.I2C_SDA_PIN,
+    }
+
+
+def html_escape(value):
+    return str(value).replace('&', '&amp;').replace('<', '&lt;').replace(
+        '>', '&gt;').replace('"', '&quot;').replace("'", '&#39;')
+
+
+def render_configuration(values, errors=None, saved=False):
+    escaped_values = {}
+    for name, value in values.items():
+        escaped_values[name] = html_escape(value)
+    escaped_errors = [html_escape(error) for error in (errors or [])]
+    return render_template('config.html', values=escaped_values,
+                           errors=escaped_errors, saved=saved)
+
+
+def validate_settings(values):
+    errors = []
+    ssid = values['WIFI_SSID']
+    password = values['WIFI_PASSWD']
+    hostname = values['HOSTNAME'].strip()
+    values['HOSTNAME'] = hostname
+
+    if ssid in ('', 'Your_WiFi_SSID'):
+        errors.append('Enter the WiFi network name.')
+    elif len(ssid.encode('utf-8')) > 32:
+        errors.append('The WiFi network name must be at most 32 UTF-8 bytes.')
+
+    if password == 'Your_WiFi_password':
+        errors.append('Enter the WiFi password, or leave it blank for an open network.')
+    elif password:
+        password_bytes = password.encode('utf-8')
+        is_hex_key = len(password) == 64 and all(
+            char in '0123456789abcdefABCDEF' for char in password)
+        is_passphrase = 8 <= len(password_bytes) <= 63 and all(
+            32 <= ord(char) <= 126 for char in password)
+        if not is_hex_key and not is_passphrase:
+            errors.append('The WiFi password must be blank, 8-63 ASCII '
+                          'characters, or a 64-character hexadecimal key.')
+
+    hostname_valid = 0 < len(hostname) <= 63 and \
+        hostname[0] != '-' and hostname[-1] != '-' and all(
+            'a' <= char.lower() <= 'z' or '0' <= char <= '9' or char == '-'
+            for char in hostname)
+    if not hostname_valid:
+        errors.append('The hostname must be 1-63 letters, digits, or hyphens '
+                      'and cannot start or end with a hyphen.')
+
+    for name, label in (('I2C_SCL_PIN', 'SCL'), ('I2C_SDA_PIN', 'SDA')):
+        try:
+            pin = int(values[name])
+            values[name] = pin
+            if pin < 0 or pin > 48:
+                errors.append('The I2C {} pin must be between GPIO0 and GPIO48.'.format(
+                    label))
+        except (TypeError, ValueError):
+            errors.append('The I2C {} pin must be an integer.'.format(label))
+
+    if values['I2C_SCL_PIN'] == values['I2C_SDA_PIN']:
+        errors.append('The I2C SCL and SDA pins must be different.')
+
+    return errors
+
+
+async def verify_wifi(values):
+    station = network.WLAN(network.STA_IF)
+    try:
+        station.active(True)
+        station.config(dhcp_hostname=values['HOSTNAME'])
+        station.connect(values['WIFI_SSID'], values['WIFI_PASSWD'])
+        for _ in range(40):
+            if station.isconnected():
+                return True
+            await asyncio.sleep(0.5)
+        return False
+    finally:
+        try:
+            station.disconnect()
+        except OSError:
+            pass
+        station.active(False)
+
+
+async def reboot_device():
+    await asyncio.sleep(3)
+    machine.reset()
+
+
+if SETUP_MODE:
+    @app.route('/')
+    async def index(request):
+        return render_configuration(current_settings())
+
+    @app.route('/configure', methods=['POST'])
+    async def configure(request):
+        form = request.form
+        if form is None:
+            return render_configuration(current_settings(),
+                                        ['Invalid form submission.']), 400
+
+        values = {
+            'WIFI_SSID': form.get('wifi_ssid', ''),
+            'WIFI_PASSWD': form.get('wifi_password', ''),
+            'HOSTNAME': form.get('hostname', ''),
+            'I2C_SCL_PIN': form.get('i2c_scl_pin', '').strip(),
+            'I2C_SDA_PIN': form.get('i2c_sda_pin', '').strip(),
+        }
+        errors = validate_settings(values)
+        if errors:
+            return render_configuration(values, errors), 400
+
+        try:
+            connected = await verify_wifi(values)
+        except Exception as exc:
+            errors.append('WiFi verification failed: {}'.format(exc))
+            connected = False
+        if not connected:
+            errors.append('Could not connect to the WiFi network. Check the '
+                          'SSID, password, and signal, then try again.')
+            return render_configuration(values, errors), 400
+
+        try:
+            save_settings(values)
+        except (OSError, ValueError) as exc:
+            return render_configuration(
+                values, ['Could not save config.py: {}'.format(exc)]), 500
+
+        asyncio.create_task(reboot_device())
+        return render_configuration(values, saved=True)
+else:
+    # root route
+    @app.route('/')
+    async def index(request):
+        return render_template('index.html')
+
+    # WebSocket request handler
+    @app.route('/ws')
+    @with_websocket
+    async def ws_request_handler(request, ws):
+        global azimuth
+        global target
+        while True:
+            data = await ws.receive()
+            # TODO handle data here
+            await ws.send(str(data))
+
 
 # Static CSS/JS
 @app.route("/static/<path:path>")
@@ -48,8 +201,10 @@ async def server_main():
 
 
 async def __main():
-    tasks = [server_main(), worker_task()]
-    ret = await asyncio.gather(*tasks)
+    tasks = [server_main()]
+    if not SETUP_MODE:
+        tasks.append(worker_task())
+    await asyncio.gather(*tasks)
 
 
 if __name__ == "__main__":

@@ -2,9 +2,9 @@
 
 ## Project overview
 
-This repository contains antenna-switch firmware for an **ESP32-S3 running MicroPython**. It combines Wi-Fi startup, a background FTP server, an asynchronous HTTP/WebSocket server, and a browser-based web interface.
+This repository contains antenna-switch firmware for an **ESP32-S3 running MicroPython**. It combines Wi-Fi startup, an open access-point setup mode for initially unconfigured devices, a background FTP server during normal operation, an asynchronous HTTP/WebSocket server, and browser-based web interfaces.
 
-The application is currently at the scaffolding stage. The I²C bus is initialized, but no device transactions or antenna-switch control logic are implemented. The WebSocket handler echoes received data, `worker_task()` is a TODO, and the HTML page contains connection-management JavaScript but no switch controls or telemetry display.
+The antenna-switch application is currently at the scaffolding stage. During normal operation the I²C bus is initialized, but no device transactions or antenna-switch control logic are implemented. The WebSocket handler echoes received data, `worker_task()` is a TODO, and the main HTML page contains connection-management JavaScript but no switch controls or telemetry display.
 
 The application code uses MicroPython Python, HTML, CSS, and inline browser JavaScript. The root project is released under the **Unlicense**; bundled third-party Python modules carry their own MIT license notices.
 
@@ -14,27 +14,31 @@ The application code uses MicroPython Python, HTML, CSS, and inline browser Java
 - **HTTP server:** the vendored Microdot asyncio implementation in `lib/microdot_asyncio.py` and `lib/microdot.py`.
 - **WebSockets:** `lib/microdot_asyncio_websocket.py` with the shared implementation in `lib/microdot_websocket.py`.
 - **Templates:** Microdot's `utemplate` integration and the vendored `lib/utemplate/` package.
-- **Frontend:** `templates/index.html`, vanilla JavaScript, and `static/static.css`. There is no JavaScript framework or frontend build step.
-- **File transfer:** the vendored `uftpd.py` FTP server.
+- **Frontend:** `templates/index.html`, `templates/config.html`, vanilla JavaScript, and `static/static.css`. There is no JavaScript framework or frontend build step.
+- **File transfer:** the vendored `uftpd.py` FTP server, started only during normal station-mode operation.
 
 `config.py` is the only application configuration module. Its `Config` class defines:
 
-- `WIFI_SSID` and `WIFI_PASSWD`, currently placeholder values that must be set for the target Wi-Fi network.
+- `WIFI_SSID` and `WIFI_PASSWD`, currently placeholder values. `Config.is_configured()` returns false for an empty or placeholder SSID and for the placeholder password; an empty password is accepted for an open station network.
 - `HOSTNAME = 'antswitch'`, passed to the station interface as its **DHCP hostname**. The repository contains no separate mDNS responder setup.
 - `I2C_SCL_PIN = 22` and `I2C_SDA_PIN = 21`.
 
-The I²C frequency is set directly in `main.py` to 400000 Hz. The HTTP server listens on port 80. FTP uses command port 21 and passive-data port 13333 by default.
+`save_settings()` in `config.py` updates the five `Config` assignments in place in the Python source, using `repr()` to produce valid Python literals. It writes a temporary file and renames it into place, with a backup-based rename fallback for filesystems that cannot replace an existing file directly.
+
+The I²C frequency is set directly in `main.py` to 400000 Hz. The HTTP server listens on port 80 in both modes. FTP uses command port 21 and passive-data port 13333 by default and is not started in setup mode.
 
 There is no `pyproject.toml`, `requirements.txt`, `package.json`, lockfile, or other dependency/build manifest. Dependencies are checked into `lib/`; their source files are the authoritative versions. `boot.py` reverses `sys.path` during startup, so preserve the expected MicroPython filesystem layout and startup order.
 
 ## Repository layout
 
-- `boot.py` — MicroPython boot entry point. Configures station-mode Wi-Fi, waits for a connection, enables garbage collection, and imports `uftpd` to start FTP.
-- `main.py` — application entry point. Initializes I²C, declares HTTP/WebSocket routes, and runs the web server and worker coroutine with `uasyncio`.
-- `config.py` — Wi-Fi, hostname, and I²C pin configuration.
+- `boot.py` — MicroPython boot entry point. Selects station mode or the initial open-AP setup mode based on `Config.is_configured()`.
+- `main.py` — application entry point. Declares mode-specific HTTP/WebSocket routes, validates and tests setup submissions, and runs the web server and normal-mode worker coroutine with `uasyncio`.
+- `config.py` — Wi-Fi, hostname, and I²C pin configuration, plus configuration-state detection and persistent source-file updates.
 - `uftpd.py` — third-party FTP server with project-specific behavior. Importing it calls `start(splash=True)` automatically.
-- `templates/index.html` — root web page and all current browser-side WebSocket logic.
-- `static/static.css` — static stylesheet, currently empty.
+- `templates/index.html` — normal-mode root web page and all current browser-side WebSocket logic.
+- `templates/config.html` — setup-mode form, validation errors, and save/reboot confirmation.
+- `static/static.css` — static stylesheet, currently empty; page-specific styles are inline in the templates.
+- `.kimi-code/skills/antswitch-firmware/SKILL.md` — project-specific development and verification guidance for Kimi Code.
 - `lib/microdot.py` — core Microdot request, response, routing, and server functionality.
 - `lib/microdot_asyncio.py` — asyncio Microdot implementation used by the application.
 - `lib/microdot_websocket.py` and `lib/microdot_asyncio_websocket.py` — synchronous and asynchronous WebSocket support.
@@ -46,24 +50,35 @@ There is no `pyproject.toml`, `requirements.txt`, `package.json`, lockfile, or o
 
 MicroPython executes `boot.py` and then `main.py` after a board reset.
 
-1. `boot.py` disables ESP debug output, activates the station interface, sets the DHCP hostname, and starts the Wi-Fi connection.
-2. It busy-waits until `station.isconnected()` becomes true. There is no connection timeout, retry delay, access-point fallback, or error path, so `main.py` is not reached while Wi-Fi remains disconnected.
-3. It prints `station.ifconfig()`, which is where the assigned IP address can be found on the serial console, enables garbage collection, and imports `uftpd`.
-4. The `uftpd` import immediately starts FTP listeners on active network interfaces.
-5. `main.py` creates I²C bus 0 using the configured pins and creates the Microdot application. `Response.default_content_type` is `text/html`.
-6. `asyncio.run(__main())` gathers `server_main()` and `worker_task()`. The server listens on port 80 with Microdot debugging disabled; the worker currently sleeps for 0.1 seconds in an endless loop.
+### Initial setup mode
 
-The HTTP application and worker share the `uasyncio` event loop. Long hardware operations added to async handlers or tasks must therefore cooperate with that loop. FTP runs independently through socket callback handlers installed by `uftpd.py`.
+1. When `Config.is_configured()` is false, `boot.py` activates `network.WLAN(network.AP_IF)` as the open AP `antswitch-setup` using `network.AUTH_OPEN`.
+2. It enables garbage collection and prints the AP network details. The default address is normally `192.168.4.1`; use the address printed by `ap.ifconfig()`.
+3. `main.py` sets `SETUP_MODE`, skips I²C initialization, registers only setup and static-file routes, and runs only the HTTP server coroutine. FTP, the WebSocket route, and `worker_task()` are not started.
+4. `GET /` renders `templates/config.html`. `POST /configure` validates the SSID, password, DHCP hostname, and distinct ESP32-S3 GPIO numbers for I²C.
+5. After field validation, the handler activates the station interface alongside the AP and tries the submitted hostname, SSID, and password for up to 20 seconds, yielding to the event loop while waiting. It disconnects and deactivates the station interface afterward. Invalid fields or a failed connection redisplay the form without saving.
+6. After a successful test, `save_settings()` updates `config.py`. A coroutine waits three seconds so the confirmation response can be sent and then calls `machine.reset()`. The next boot uses normal station mode.
+
+### Normal station mode
+
+1. When `Config.is_configured()` is true, `boot.py` activates the station interface, sets the DHCP hostname, and starts the Wi-Fi connection.
+2. It busy-waits until `station.isconnected()` becomes true. There is no connection timeout, retry delay, access-point fallback, or error path for configured credentials that can no longer connect, so `main.py` is not reached while Wi-Fi remains disconnected.
+3. It prints `station.ifconfig()`, enables garbage collection, and imports `uftpd`, which immediately starts FTP listeners on active network interfaces.
+4. `main.py` creates I²C bus 0 using the configured pins and registers the normal HTTP and WebSocket routes. `Response.default_content_type` is `text/html`.
+5. `asyncio.run(__main())` gathers `server_main()` and `worker_task()`. The server listens on port 80 with Microdot debugging disabled; the worker currently sleeps for 0.1 seconds in an endless loop.
+
+The HTTP application and normal-mode worker share the `uasyncio` event loop. Long hardware operations added to async handlers or tasks must therefore cooperate with that loop. FTP runs independently through socket callback handlers installed by `uftpd.py`.
 
 ### HTTP and WebSocket routes
 
-- `GET /` renders `templates/index.html` through `render_template('index.html')` without template arguments.
-- `GET /static/<path:path>` serves files beneath `static/`; paths containing `..` are rejected with a 404 response.
-- `WebSocket /ws` receives messages and sends back `str(data)`. Message-based antenna control is marked TODO.
+- `GET /` renders `templates/config.html` in setup mode and `templates/index.html` in normal mode.
+- `POST /configure` exists only in setup mode. It validates and tests the submitted settings, writes `config.py` only after a successful Wi-Fi connection, and schedules a reset after saving.
+- `GET /static/<path:path>` serves files beneath `static/` in both modes; paths containing `..` are rejected with a 404 response.
+- `WebSocket /ws` exists only in normal mode. It receives messages and sends back `str(data)`. Message-based antenna control is marked TODO.
 
-The template loader compiles templates on demand. For the current page it generates `templates/index_html.py`, and its recompiling loader replaces that generated module when the HTML source is newer. Edit `index.html`, not the generated module. The device filesystem must permit this generation unless an up-to-date compiled template is deployed.
+The template loader compiles templates on demand. It generates `templates/index_html.py` and `templates/config_html.py`, and its recompiling loader replaces generated modules when their HTML sources are newer. Edit the HTML files, not the generated modules. The device filesystem must permit this generation unless up-to-date compiled templates are deployed.
 
-The browser builds a plain `ws://` URL from the current hostname and optional port. After loading the page, it opens `/ws`, sends the text message `ping` every 500 ms, logs received events, and schedules reconnection two seconds after a disconnect. The page has no other user-interface behavior at present.
+The normal-mode browser builds a plain `ws://` URL from the current hostname and optional port. After loading the page, it opens `/ws`, sends the text message `ping` every 500 ms, logs received events, and schedules reconnection two seconds after a disconnect. The page has no other user-interface behavior at present.
 
 ## Build, test, and deployment
 
@@ -73,26 +88,27 @@ Deployment is manual to an ESP32-S3 board. No deployment tool, firmware version,
 
 - `boot.py`, `main.py`, `config.py`, and `uftpd.py` at the filesystem root.
 - The vendored modules under `lib/`.
-- Web assets under `templates/` and `static/`.
+- Both HTML sources under `templates/` and assets under `static/`.
 
-Set the Wi-Fi values before booting, then reset the board to exercise the real `boot.py` to `main.py` sequence. Use the IP address printed on the serial console to reach the HTTP and FTP services.
+With the placeholder credentials, connect a client to the open `antswitch-setup` AP and open the printed HTTP address. Submit valid settings to test them, save them, and reboot. Alternatively, set the Wi-Fi values directly in `config.py` before booting. During normal operation, use the station IP address printed on the serial console to reach the HTTP and FTP services.
 
-Verification currently requires the target board and network. At minimum, check Wi-Fi connection and FTP startup messages, load `http://<device-ip>/`, confirm static-file loading and WebSocket `ping` echoes in the browser console, and test reconnection. Exercise changes to I²C or future switch-control code with the actual attached hardware. A syntax-only host check does not validate MicroPython compatibility, pin availability, network behavior, concurrency, or hardware operation.
+Full verification requires the target board, network, and attached hardware. Exercise both boot paths: confirm the open AP and setup page with placeholder credentials, verify malformed fields and incorrect Wi-Fi credentials do not modify `config.py`, confirm valid credentials save and cause a reboot, then check normal Wi-Fi and FTP startup, static-file loading, WebSocket `ping` echoes, and reconnection. Exercise I²C changes with the actual attached hardware. A syntax-only host check does not validate MicroPython compatibility, pin availability, network behavior, concurrency, file replacement on the device filesystem, or hardware operation.
 
 ## Development conventions
 
 - Follow the existing Python style: four-space indentation, `snake_case` functions, `CapWords` classes, and uppercase configuration constants. No automatic formatter or linter is configured.
 - Keep board-specific values in `config.py`; the I²C bus frequency is currently an exception in `main.py`.
 - Use the existing Microdot decorators for routes and `@with_websocket` for WebSocket handlers. Async application code uses MicroPython's `uasyncio` imported as `asyncio`.
-- Preserve the `boot.py` startup sequence and the root/lib/templates/static directory names expected by imports and loaders.
+- Preserve the setup and normal startup paths and the root/lib/templates/static directory names expected by imports and loaders.
 - Treat `lib/` and `uftpd.py` as vendored third-party code. Keep application changes in the application files where practical, and retain upstream copyright and MIT license notices when modifying or copying those sources.
-- Keep the generated `templates/index_html.py` out of source edits; change the HTML source and allow the loader to regenerate it.
+- Keep generated `templates/*_html.py` modules out of source edits; change the HTML sources and allow the loader to regenerate them.
 
 ## Security and operational considerations
 
-- `config.py` is intended to hold real Wi-Fi credentials after configuration. Do not commit those credentials; the checked-in values are placeholders.
-- HTTP and WebSocket traffic is unencrypted and has no authentication or authorization layer.
-- FTP accepts any `USER` and `PASS` values. It supports uploads, deletion, renaming, and directory changes. Its `SITE` command executes the supplied payload with `exec`, so an FTP client can run arbitrary Python on the device.
+- `config.py` is intended to hold real Wi-Fi credentials after manual or web-based configuration. Do not commit those credentials; the checked-in values are placeholders.
+- The initial setup AP is open, and its configuration form submits the station credentials over unencrypted HTTP. Perform initial setup in a controlled location.
+- Normal HTTP and WebSocket traffic is also unencrypted and has no authentication or authorization layer.
+- FTP is started only after normal station-mode Wi-Fi connects. It accepts any `USER` and `PASS` values and supports uploads, deletion, renaming, and directory changes. Its `SITE` command executes the supplied payload with `exec`, so an FTP client can run arbitrary Python on the device.
 - Keep the device on a trusted network and account for the FTP command port 21 and passive-data port 13333 when configuring client access or firewall rules.
 - Closing an FTP client connection calls `stop()` and then `machine.reset()`. An FTP disconnect therefore restarts the entire device, including the web application and any future switch-control state.
-- Wi-Fi connection failure currently leaves the board in the busy-wait in `boot.py`; recovery requires addressing the network/configuration or resetting the board.
+- If configured credentials later stop working, the board remains in the station-mode busy-wait in `boot.py`; recovery requires correcting `config.py` or restoring the placeholder values through filesystem access and resetting the board.

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+        <meta http-equiv="Pragma" content="no-cache">
+        <meta http-equiv="Expires" content="0">
+        <title>ANT SWITCH Setup</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="/static/static.css">
+        <style>
+            body {
+                font-family: sans-serif;
+                background-color: #d8d8d8;
+                color: #202020;
+                margin: 0;
+                padding: 1rem;
+            }
+            main {
+                background: #ffffff;
+                border-radius: 0.5rem;
+                box-sizing: border-box;
+                margin: 1rem auto;
+                max-width: 34rem;
+                padding: 1.5rem;
+            }
+            h1 {
+                margin-top: 0;
+            }
+            fieldset {
+                border: 0;
+                margin: 0;
+                padding: 0;
+            }
+            label {
+                display: block;
+                font-weight: bold;
+                margin-top: 1rem;
+            }
+            input {
+                box-sizing: border-box;
+                font: inherit;
+                margin-top: 0.35rem;
+                padding: 0.6rem;
+                width: 100%;
+            }
+            button {
+                background: #175a9c;
+                border: 0;
+                border-radius: 0.25rem;
+                color: #ffffff;
+                cursor: pointer;
+                font: inherit;
+                font-weight: bold;
+                margin-top: 1.5rem;
+                padding: 0.75rem 1rem;
+                width: 100%;
+            }
+            .help {
+                color: #505050;
+                font-size: 0.9rem;
+            }
+            .errors {
+                background: #fde5e5;
+                border-left: 0.3rem solid #b42318;
+                padding: 0.75rem 1rem;
+            }
+            .success {
+                background: #e3f4e8;
+                border-left: 0.3rem solid #24743a;
+                padding: 0.75rem 1rem;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            {% if d['saved'] %}
+            <h1>Configuration saved</h1>
+            <p class="success">The WiFi connection was verified and the settings were saved to config.py.</p>
+            <p>The device will reboot in a few seconds. Reconnect this client to the configured WiFi network.</p>
+            <p>Use the IP address printed on the device serial console or assigned by your router to open the antenna switch.</p>
+            {% else %}
+            <h1>ANT SWITCH Setup</h1>
+            <p>Enter the station WiFi credentials and hardware settings. The device will test the WiFi connection before saving anything.</p>
+            {% if d['errors'] %}
+            <div class="errors" role="alert">
+                <strong>Settings were not saved:</strong>
+                <ul>
+                    {% for error in d['errors'] %}
+                    <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            <form action="/configure" method="post" autocomplete="off">
+                <fieldset>
+                    <label for="wifi_ssid">WiFi network name (SSID)</label>
+                    <input id="wifi_ssid" name="wifi_ssid" type="text" value="{{ d['values']['WIFI_SSID'] }}" maxlength="32" required autocapitalize="off" spellcheck="false">
+
+                    <label for="wifi_password">WiFi password</label>
+                    <input id="wifi_password" name="wifi_password" type="password" value="{{ d['values']['WIFI_PASSWD'] }}" maxlength="64" autocapitalize="off" spellcheck="false">
+                    <p class="help">Leave blank for an open network. Otherwise use 8-63 ASCII characters or a 64-character hexadecimal key.</p>
+
+                    <label for="hostname">DHCP hostname</label>
+                    <input id="hostname" name="hostname" type="text" value="{{ d['values']['HOSTNAME'] }}" maxlength="63" required autocapitalize="off" spellcheck="false">
+                    <p class="help">Use letters, digits, and hyphens. This setting does not enable mDNS.</p>
+
+                    <label for="i2c_scl_pin">I2C SCL GPIO</label>
+                    <input id="i2c_scl_pin" name="i2c_scl_pin" type="number" value="{{ d['values']['I2C_SCL_PIN'] }}" min="0" max="48" step="1" required>
+
+                    <label for="i2c_sda_pin">I2C SDA GPIO</label>
+                    <input id="i2c_sda_pin" name="i2c_sda_pin" type="number" value="{{ d['values']['I2C_SDA_PIN'] }}" min="0" max="48" step="1" required>
+                </fieldset>
+                <button type="submit">Test, save, and reboot</button>
+                <p class="help">WiFi verification can take up to 20 seconds. Settings are saved only after a successful connection.</p>
+            </form>
+            {% endif %}
+        </main>
+    </body>
+</html>
