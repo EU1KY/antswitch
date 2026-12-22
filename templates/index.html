@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+        <meta http-equiv="Pragma" content="no-cache" />
+        <meta http-equiv="Expires" content="0" />
+        <title>ANT SWITCH</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="static/static.css">
+        <style>
+            body {
+                font-family: sans-serif;
+                background-color: #d8d8d8;
+            }
+        </style>
+    </head>
+    <body>
+    <script type="text/javascript">
+        var config = { responsive: true };
+
+        // WebSocket support
+        var gateway;
+        if (window.location.port)
+            gateway = "ws://" + window.location.hostname + ":" + window.location.port +"/ws";
+        else
+            gateway = "ws://" + window.location.hostname + "/ws";
+        var websocket;
+        var disconnectionDetected = true;
+        var pingId = null;
+        var tm = null;
+
+        window.addEventListener("load", onLoad);
+
+        function onLoad() {
+          initializeSocket();
+        }
+
+        function initializeSocket() {
+          console.log("Opening WebSocket connection to " + gateway);
+          websocket = new WebSocket(gateway);
+          websocket.onopen = onOpen;
+          websocket.onclose = onClose;
+          websocket.onmessage = onMessage;
+        }
+
+        function disconDetected() {
+            console.log("Disconnection detected");
+            disconnectionDetected = true;
+            clearInterval(pingId);
+            pingId = null;
+            clearTimeout(tm);
+            setTimeout(initializeSocket, 2000);
+        }
+
+        function ping() {
+            websocket.send("ping");
+        }
+
+        function onOpen(event) {
+          console.log("Connected to WebSocket");
+          pingId = setInterval(ping, 500);
+        }
+
+        function onClose(event) {
+          console.log("Lost connection");
+          disconDetected()
+        }
+
+        function onMessage(event) {
+          clearTimeout(tm);
+          console.log("WebSocket message received:", event);
+          updateValues(event.data);
+        }
+
+        function updateValues(data) {
+          if (disconnectionDetected) {
+            disconnectionDetected = false;
+          }
+        }
+    </script>
+    </body>
+</html>
