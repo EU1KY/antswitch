@@ -23,8 +23,9 @@ else:
     ap = network.WLAN(network.AP_IF)
     ap.active(False)
     time.sleep(0.2)
-    ap.config(essid='antswitch-setup', password='', authmode=network.AUTH_OPEN)
-    ap.ifconfig(('10.10.10.1', '255.255.255.0', '10.10.10.1', '8.8.8.8'))
+    ap.config(essid='antswitch-setup', authmode=network.AUTH_OPEN)
+    ap.ifconfig((CFG.SETUP_AP_IP, '255.255.255.0', CFG.SETUP_AP_IP,
+                 CFG.SETUP_AP_IP))
     ap.active(True)
     while not ap.active():
         time.sleep(0.1)

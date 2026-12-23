@@ -1,14 +1,16 @@
 from machine import I2C, Pin, PWM
 import machine
-from microdot_asyncio import Microdot, Response, send_file
+from microdot_asyncio import Microdot, Response, redirect, send_file
 from microdot_utemplate import render_template
 from microdot_asyncio_websocket import with_websocket
 import network
+import socket
 import uasyncio as asyncio
 import gc
 from config import Config as CFG, reset_settings, save_settings
 
 SETUP_MODE = not CFG.is_configured()
+PORTAL_URL = 'http://{}/'.format(CFG.SETUP_AP_IP)
 
 # Initialize MicroDot
 app = Microdot()
@@ -123,11 +125,71 @@ async def reboot_device():
     machine.reset()
 
 
+def make_dns_response(query, ip_address):
+    if len(query) < 17 or query[2] & 0xfc or query[4:6] != b'\x00\x01':
+        return None
+
+    position = 12
+    while True:
+        if position >= len(query):
+            return None
+        label_length = query[position]
+        position += 1
+        if label_length == 0:
+            break
+        if label_length & 0xc0 or position + label_length > len(query) - 4:
+            return None
+        position += label_length
+
+    question_end = position + 4
+    if question_end > len(query):
+        return None
+
+    query_type = (query[position] << 8) | query[position + 1]
+    query_class = (query[position + 2] << 8) | query[position + 3]
+    has_answer = query_type == 1 and query_class == 1
+    response = query[:2] + b'\x81\x80\x00\x01'
+    response += b'\x00\x01' if has_answer else b'\x00\x00'
+    response += b'\x00\x00\x00\x00' + query[12:question_end]
+    if has_answer:
+        response += b'\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04'
+        response += bytes([int(part) for part in ip_address.split('.')])
+    return response
+
+
+async def dns_server_task():
+    dns_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    dns_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    dns_socket.bind(('0.0.0.0', 53))
+    dns_socket.setblocking(False)
+    try:
+        while True:
+            try:
+                query, client_address = dns_socket.recvfrom(512)
+            except OSError:
+                await asyncio.sleep(0.01)
+                continue
+
+            response = make_dns_response(query, CFG.SETUP_AP_IP)
+            if response is not None:
+                try:
+                    dns_socket.sendto(response, client_address)
+                except OSError:
+                    pass
+            await asyncio.sleep(0)
+    finally:
+        dns_socket.close()
+
+
 if SETUP_MODE:
     @app.route('/')
     async def index(request):
         print(request)
         return render_configuration(current_settings())
+
+    @app.errorhandler(404)
+    def captive_portal(request):
+        return redirect(PORTAL_URL)
 
     @app.route('/configure', methods=['POST'])
     async def configure(request):
@@ -183,8 +245,8 @@ else:
                 '<p>Default settings were saved. The device will reboot in '
                 'setup mode in a few seconds.</p>'
                 '<p>Connect to the <strong>antswitch-setup</strong> WiFi '
-                'network and open <a href="http://192.168.4.1/">'
-                'http://192.168.4.1/</a> to configure the device.</p>')
+                'network and open <a href="{0}">{0}</a> to configure the '
+                'device.</p>'.format(PORTAL_URL))
 
     # WebSocket request handler
     @app.route('/ws')
@@ -217,7 +279,9 @@ async def server_main():
 
 async def __main():
     tasks = [server_main()]
-    if not SETUP_MODE:
+    if SETUP_MODE:
+        tasks.append(dns_server_task())
+    else:
         tasks.append(worker_task())
     await asyncio.gather(*tasks)
 

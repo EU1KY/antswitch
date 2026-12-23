@@ -22,17 +22,18 @@ The application code uses MicroPython Python, HTML, CSS, and inline browser Java
 - `WIFI_SSID` and `WIFI_PASSWD`, currently placeholder values. `Config.is_configured()` returns false for an empty or placeholder SSID and for the placeholder password; an empty password is accepted for an open station network.
 - `HOSTNAME = 'antswitch'`, passed to the station interface as its **DHCP hostname**. The repository contains no separate mDNS responder setup.
 - `I2C_SCL_PIN = 22` and `I2C_SDA_PIN = 21`.
+- `SETUP_AP_IP = '10.10.10.1'`, used as the setup AP address, gateway, and DHCP-advertised DNS server. The captive portal and reset confirmation use the same address.
 
 `save_settings()` in `config.py` updates the five `Config` assignments in place in the Python source, using `repr()` to produce valid Python literals. It writes a temporary file and renames it into place, with a backup-based rename fallback for filesystems that cannot replace an existing file directly. `reset_settings()` saves the built-in placeholder Wi-Fi credentials and default hostname and I²C pins.
 
-The I²C frequency is set directly in `main.py` to 400000 Hz. The HTTP server listens on port 80 in both modes. FTP uses command port 21 and passive-data port 13333 by default and is not started in setup mode.
+The I²C frequency is set directly in `main.py` to 400000 Hz. The HTTP server listens on port 80 in both modes. Setup mode also runs a UDP DNS server on port 53 for the captive portal. FTP uses command port 21 and passive-data port 13333 by default and is not started in setup mode.
 
 There is no `pyproject.toml`, `requirements.txt`, `package.json`, lockfile, or other dependency/build manifest. Dependencies are checked into `lib/`; their source files are the authoritative versions. `boot.py` reverses `sys.path` during startup, so preserve the expected MicroPython filesystem layout and startup order.
 
 ## Repository layout
 
 - `boot.py` — MicroPython boot entry point. Selects station mode or the initial open-AP setup mode based on `Config.is_configured()`.
-- `main.py` — application entry point. Declares mode-specific HTTP/WebSocket routes, validates and tests setup submissions, and runs the web server and normal-mode worker coroutine with `uasyncio`.
+- `main.py` — application entry point. Declares mode-specific HTTP/WebSocket routes, validates and tests setup submissions, and runs the web server plus the setup-mode captive DNS server or normal-mode worker with `uasyncio`.
 - `config.py` — Wi-Fi, hostname, and I²C pin configuration, plus configuration-state detection and persistent source-file updates.
 - `uftpd.py` — third-party FTP server with project-specific behavior. Importing it calls `start(splash=True)` automatically.
 - `templates/index.html` — normal-mode root web page and all current browser-side WebSocket logic.
@@ -53,11 +54,12 @@ MicroPython executes `boot.py` and then `main.py` after a board reset.
 ### Initial setup mode
 
 1. When `Config.is_configured()` is false, `boot.py` activates `network.WLAN(network.AP_IF)` as the open AP `antswitch-setup` using `network.AUTH_OPEN`.
-2. It enables garbage collection and prints the AP network details. The default address is normally `192.168.4.1`; use the address printed by `ap.ifconfig()`.
-3. `main.py` sets `SETUP_MODE`, skips I²C initialization, registers only setup and static-file routes, and runs only the HTTP server coroutine. FTP, the WebSocket route, and `worker_task()` are not started.
+2. It configures `CFG.SETUP_AP_IP` as the AP address, gateway, and DHCP-advertised DNS server, enables garbage collection, and prints the AP network details.
+3. `main.py` sets `SETUP_MODE`, skips I²C initialization, and registers the setup and static-file routes plus a 404 handler that redirects to `PORTAL_URL`. FTP, the WebSocket route, and `worker_task()` are not started.
 4. `GET /` renders `templates/config.html`. `POST /configure` validates the SSID, password, DHCP hostname, and distinct ESP32-S3 GPIO numbers for I²C.
-5. After field validation, the handler activates the station interface alongside the AP and tries the submitted hostname, SSID, and password for up to 20 seconds, yielding to the event loop while waiting. It disconnects and deactivates the station interface afterward. Invalid fields or a failed connection redisplay the form without saving.
-6. After a successful test, `save_settings()` updates `config.py`. A coroutine waits three seconds so the confirmation response can be sent and then calls `machine.reset()`. The next boot uses normal station mode.
+5. A nonblocking UDP DNS task answers A queries with the setup AP address so client connectivity checks resolve to the device. Their unmatched HTTP probe paths receive a 302 redirect to the configuration page. The DNS task shares the event loop with the HTTP server.
+6. After field validation, the configure handler activates the station interface alongside the AP and tries the submitted hostname, SSID, and password for up to 20 seconds, yielding to the event loop while waiting. It disconnects and deactivates the station interface afterward. Invalid fields or a failed connection redisplay the form without saving.
+7. After a successful test, `save_settings()` updates `config.py`. A coroutine waits three seconds so the confirmation response can be sent and then calls `machine.reset()`. The next boot uses normal station mode.
 
 ### Normal station mode
 
@@ -67,13 +69,14 @@ MicroPython executes `boot.py` and then `main.py` after a board reset.
 4. `main.py` creates I²C bus 0 using the configured pins and registers the normal HTTP and WebSocket routes. `Response.default_content_type` is `text/html`.
 5. `asyncio.run(__main())` gathers `server_main()` and `worker_task()`. The server listens on port 80 with Microdot debugging disabled; the worker currently sleeps for 0.1 seconds in an endless loop.
 
-The HTTP application and normal-mode worker share the `uasyncio` event loop. Long hardware operations added to async handlers or tasks must therefore cooperate with that loop. FTP runs independently through socket callback handlers installed by `uftpd.py`.
+The HTTP application and setup-mode DNS task or normal-mode worker share the `uasyncio` event loop. Long hardware operations added to async handlers or tasks must therefore cooperate with that loop. FTP runs independently through socket callback handlers installed by `uftpd.py`.
 
 ### HTTP and WebSocket routes
 
 - `GET /` renders `templates/config.html` in setup mode and `templates/index.html` in normal mode.
 - `POST /configure` exists only in setup mode. It validates and tests the submitted settings, writes `config.py` only after a successful Wi-Fi connection, and schedules a reset after saving.
 - `GET /static/<path:path>` serves files beneath `static/` in both modes; paths containing `..` are rejected with a 404 response.
+- Unmatched setup-mode HTTP paths receive a 302 redirect to `PORTAL_URL`. This handles common operating-system captive-portal probes without maintaining a list of vendor-specific paths.
 - `WebSocket /ws` exists only in normal mode. It receives messages and sends back `str(data)`. Message-based antenna control is marked TODO.
 - `GET /reset_config` exists only in normal mode. It restores the default Wi-Fi, hostname, and I²C settings in `config.py`, returns a confirmation page, and schedules a reboot into setup mode. A save failure returns an error without scheduling a reboot.
 
@@ -91,9 +94,9 @@ Deployment is manual to an ESP32-S3 board. No deployment tool, firmware version,
 - The vendored modules under `lib/`.
 - Both HTML sources under `templates/` and assets under `static/`.
 
-With the placeholder credentials, connect a client to the open `antswitch-setup` AP and open the printed HTTP address. Submit valid settings to test them, save them, and reboot. Alternatively, set the Wi-Fi values directly in `config.py` before booting. During normal operation, use the station IP address printed on the serial console to reach the HTTP and FTP services.
+With the placeholder credentials, connect a client to the open `antswitch-setup` AP. Its captive-portal detection should open the configuration page automatically; otherwise open the printed HTTP address. Submit valid settings to test them, save them, and reboot. Alternatively, set the Wi-Fi values directly in `config.py` before booting. During normal operation, use the station IP address printed on the serial console to reach the HTTP and FTP services.
 
-Full verification requires the target board, network, and attached hardware. Exercise both boot paths: confirm the open AP and setup page with placeholder credentials, verify malformed fields and incorrect Wi-Fi credentials do not modify `config.py`, confirm valid credentials save and cause a reboot, then check normal Wi-Fi and FTP startup, static-file loading, WebSocket `ping` echoes, and reconnection. Exercise I²C changes with the actual attached hardware. A syntax-only host check does not validate MicroPython compatibility, pin availability, network behavior, concurrency, file replacement on the device filesystem, or hardware operation.
+Full verification requires the target board, network, and attached hardware. Exercise both boot paths: confirm the open AP, DNS responses, automatic captive-portal opening on the intended client operating systems, and setup page with placeholder credentials; verify malformed fields and incorrect Wi-Fi credentials do not modify `config.py`; confirm valid credentials save and cause a reboot; then check normal Wi-Fi and FTP startup, static-file loading, WebSocket `ping` echoes, and reconnection. Exercise I²C changes with the actual attached hardware. A syntax-only host check does not validate MicroPython compatibility, pin availability, network behavior, DNS and HTTP concurrency, automatic portal detection, file replacement on the device filesystem, or hardware operation.
 
 ## Development conventions
 

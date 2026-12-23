@@ -16,6 +16,7 @@ class Config:
     HOSTNAME = _DEFAULT_SETTINGS['HOSTNAME']
     I2C_SCL_PIN = _DEFAULT_SETTINGS['I2C_SCL_PIN']
     I2C_SDA_PIN = _DEFAULT_SETTINGS['I2C_SDA_PIN']
+    SETUP_AP_IP = '10.10.10.1'
 
     @classmethod
     def is_configured(cls):
