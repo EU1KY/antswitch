@@ -1,12 +1,21 @@
 import os
 
 
+_DEFAULT_SETTINGS = {
+    'WIFI_SSID': 'Your_WiFi_SSID',
+    'WIFI_PASSWD': 'Your_WiFi_password',
+    'HOSTNAME': 'antswitch',
+    'I2C_SCL_PIN': 22,
+    'I2C_SDA_PIN': 21,
+}
+
+
 class Config:
-    WIFI_SSID = 'Your_WiFi_SSID'
-    WIFI_PASSWD = 'Your_WiFi_password'
-    HOSTNAME = 'antswitch'
-    I2C_SCL_PIN = 22
-    I2C_SDA_PIN = 21
+    WIFI_SSID = _DEFAULT_SETTINGS['WIFI_SSID']
+    WIFI_PASSWD = _DEFAULT_SETTINGS['WIFI_PASSWD']
+    HOSTNAME = _DEFAULT_SETTINGS['HOSTNAME']
+    I2C_SCL_PIN = _DEFAULT_SETTINGS['I2C_SCL_PIN']
+    I2C_SDA_PIN = _DEFAULT_SETTINGS['I2C_SDA_PIN']
 
     @classmethod
     def is_configured(cls):
@@ -62,3 +71,7 @@ def save_settings(settings, filename='config.py'):
             os.rename(backup, filename)
             raise
         _remove_file(backup)
+
+
+def reset_settings(filename='config.py'):
+    save_settings(_DEFAULT_SETTINGS, filename)

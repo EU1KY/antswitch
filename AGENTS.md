@@ -23,7 +23,7 @@ The application code uses MicroPython Python, HTML, CSS, and inline browser Java
 - `HOSTNAME = 'antswitch'`, passed to the station interface as its **DHCP hostname**. The repository contains no separate mDNS responder setup.
 - `I2C_SCL_PIN = 22` and `I2C_SDA_PIN = 21`.
 
-`save_settings()` in `config.py` updates the five `Config` assignments in place in the Python source, using `repr()` to produce valid Python literals. It writes a temporary file and renames it into place, with a backup-based rename fallback for filesystems that cannot replace an existing file directly.
+`save_settings()` in `config.py` updates the five `Config` assignments in place in the Python source, using `repr()` to produce valid Python literals. It writes a temporary file and renames it into place, with a backup-based rename fallback for filesystems that cannot replace an existing file directly. `reset_settings()` saves the built-in placeholder Wi-Fi credentials and default hostname and I²C pins.
 
 The I²C frequency is set directly in `main.py` to 400000 Hz. The HTTP server listens on port 80 in both modes. FTP uses command port 21 and passive-data port 13333 by default and is not started in setup mode.
 
@@ -75,6 +75,7 @@ The HTTP application and normal-mode worker share the `uasyncio` event loop. Lon
 - `POST /configure` exists only in setup mode. It validates and tests the submitted settings, writes `config.py` only after a successful Wi-Fi connection, and schedules a reset after saving.
 - `GET /static/<path:path>` serves files beneath `static/` in both modes; paths containing `..` are rejected with a 404 response.
 - `WebSocket /ws` exists only in normal mode. It receives messages and sends back `str(data)`. Message-based antenna control is marked TODO.
+- `GET /reset_config` exists only in normal mode. It restores the default Wi-Fi, hostname, and I²C settings in `config.py`, returns a confirmation page, and schedules a reboot into setup mode. A save failure returns an error without scheduling a reboot.
 
 The template loader compiles templates on demand. It generates `templates/index_html.py` and `templates/config_html.py`, and its recompiling loader replaces generated modules when their HTML sources are newer. Edit the HTML files, not the generated modules. The device filesystem must permit this generation unless up-to-date compiled templates are deployed.
 
@@ -107,7 +108,7 @@ Full verification requires the target board, network, and attached hardware. Exe
 
 - `config.py` is intended to hold real Wi-Fi credentials after manual or web-based configuration. Do not commit those credentials; the checked-in values are placeholders.
 - The initial setup AP is open, and its configuration form submits the station credentials over unencrypted HTTP. Perform initial setup in a controlled location.
-- Normal HTTP and WebSocket traffic is also unencrypted and has no authentication or authorization layer.
+- Normal HTTP and WebSocket traffic is also unencrypted and has no authentication or authorization layer. Any client that can reach the normal-mode HTTP server can request `GET /reset_config` to erase the configured settings and reboot the device into setup mode.
 - FTP is started only after normal station-mode Wi-Fi connects. It accepts any `USER` and `PASS` values and supports uploads, deletion, renaming, and directory changes. Its `SITE` command executes the supplied payload with `exec`, so an FTP client can run arbitrary Python on the device.
 - Keep the device on a trusted network and account for the FTP command port 21 and passive-data port 13333 when configuring client access or firewall rules.
 - Closing an FTP client connection calls `stop()` and then `machine.reset()`. An FTP disconnect therefore restarts the entire device, including the web application and any future switch-control state.

@@ -6,7 +6,7 @@ from microdot_asyncio_websocket import with_websocket
 import network
 import uasyncio as asyncio
 import gc
-from config import Config as CFG, save_settings
+from config import Config as CFG, reset_settings, save_settings
 
 SETUP_MODE = not CFG.is_configured()
 
@@ -170,6 +170,21 @@ else:
     @app.route('/')
     async def index(request):
         return render_template('index.html')
+
+    @app.route('/reset_config')
+    async def reset_config(request):
+        try:
+            reset_settings()
+        except (OSError, ValueError) as exc:
+            return 'Could not reset config.py: {}'.format(html_escape(exc)), 500
+
+        asyncio.create_task(reboot_device())
+        return ('<h1>Configuration reset</h1>'
+                '<p>Default settings were saved. The device will reboot in '
+                'setup mode in a few seconds.</p>'
+                '<p>Connect to the <strong>antswitch-setup</strong> WiFi '
+                'network and open <a href="http://192.168.4.1/">'
+                'http://192.168.4.1/</a> to configure the device.</p>')
 
     # WebSocket request handler
     @app.route('/ws')
