@@ -4,7 +4,7 @@
 
 This repository contains antenna-switch firmware for an **ESP32-S3 running MicroPython**. It combines Wi-Fi startup, an open access-point setup mode for initially unconfigured devices, a background FTP server during normal operation, an asynchronous HTTP/WebSocket server, and browser-based web interfaces.
 
-The antenna-switch application is currently at the scaffolding stage. During normal operation the I²C bus is initialized, but no device transactions or antenna-switch control logic are implemented. The main HTML page has eight antenna buttons whose WebSocket handlers currently log the selected button; `worker_task()` remains a TODO.
+The antenna-switch application is currently at the scaffolding stage. During normal operation the I²C bus is initialized, but no device transactions or antenna-switch control logic are implemented. The main HTML page has eight configurable antenna buttons whose WebSocket handlers currently log the selected button; `worker_task()` remains a TODO.
 
 The application code uses MicroPython Python, HTML, CSS, and inline browser JavaScript. The root project is released under the **Unlicense**; bundled third-party Python modules carry their own MIT license notices.
 
@@ -22,9 +22,10 @@ The application code uses MicroPython Python, HTML, CSS, and inline browser Java
 - `WIFI_SSID` and `WIFI_PASSWD`, currently placeholder values. `Config.is_configured()` returns false for an empty or placeholder SSID and for the placeholder password; an empty password is accepted for an open station network.
 - `HOSTNAME = 'antswitch'`, passed to the station interface as its **DHCP hostname**. The repository contains no separate mDNS responder setup.
 - `I2C_SCL_PIN = 22` and `I2C_SDA_PIN = 21`.
+- `ANTENNA_NAMES`, an eight-item tuple of button labels defaulting to `'1'` through `'8'`. Each name must be nonempty and at most 32 UTF-8 bytes after trimming.
 - `SETUP_AP_IP = '10.10.10.1'`, used as the setup AP address, gateway, and DHCP-advertised DNS server. The captive portal and reset confirmation use the same address.
 
-`save_settings()` in `config.py` updates the five `Config` assignments in place in the Python source, using `repr()` to produce valid Python literals. It writes a temporary file and renames it into place, with a backup-based rename fallback for filesystems that cannot replace an existing file directly. `reset_settings()` saves the built-in placeholder Wi-Fi credentials and default hostname and I²C pins.
+`save_settings()` in `config.py` updates the six `Config` assignments in place in the Python source, using `repr()` to produce valid Python literals. It writes a temporary file and renames it into place, with a backup-based rename fallback for filesystems that cannot replace an existing file directly. `reset_settings()` saves the built-in placeholder Wi-Fi credentials, default hostname and I²C pins, and numeric antenna names.
 
 The I²C frequency is set directly in `main.py` to 400000 Hz. The HTTP server listens on port 80 in both modes. Setup mode also runs a UDP DNS server on port 53 for the captive portal. FTP uses command port 21 and passive-data port 13333 by default and is not started in setup mode.
 
@@ -34,7 +35,7 @@ There is no `pyproject.toml`, `requirements.txt`, `package.json`, lockfile, or o
 
 - `boot.py` — MicroPython boot entry point. Selects station mode or the initial open-AP setup mode based on `Config.is_configured()`.
 - `main.py` — application entry point. Declares mode-specific HTTP/WebSocket routes, validates and tests setup submissions, and runs the web server plus the setup-mode captive DNS server or normal-mode worker with `uasyncio`.
-- `config.py` — Wi-Fi, hostname, and I²C pin configuration, plus configuration-state detection and persistent source-file updates.
+- `config.py` — Wi-Fi, hostname, I²C pin, and antenna-name configuration, plus configuration-state detection and persistent source-file updates.
 - `uftpd.py` — third-party FTP server with project-specific behavior. Importing it calls `start(splash=True)` automatically.
 - `templates/index.html` — normal-mode root web page and all current browser-side WebSocket logic.
 - `templates/config.html` — setup-mode form, validation errors, and save/reboot confirmation.
@@ -56,7 +57,7 @@ MicroPython executes `boot.py` and then `main.py` after a board reset.
 1. When `Config.is_configured()` is false, `boot.py` activates `network.WLAN(network.AP_IF)` as the open AP `antswitch-setup` using `network.AUTH_OPEN`.
 2. It configures `CFG.SETUP_AP_IP` as the AP address, gateway, and DHCP-advertised DNS server, enables garbage collection, and prints the AP network details.
 3. `main.py` sets `SETUP_MODE`, skips I²C initialization, and registers the setup and static-file routes plus a 404 handler that redirects to `PORTAL_URL`. FTP, the WebSocket route, and `worker_task()` are not started.
-4. `GET /` renders `templates/config.html`. `POST /configure` validates the SSID, password, DHCP hostname, and distinct ESP32-S3 GPIO numbers for I²C.
+4. `GET /` renders `templates/config.html`. `POST /configure` validates the SSID, password, DHCP hostname, distinct ESP32-S3 GPIO numbers for I²C, and all eight antenna names.
 5. A nonblocking UDP DNS task answers A queries with the setup AP address so client connectivity checks resolve to the device. Their unmatched HTTP probe paths receive a 302 redirect to the configuration page. The DNS task shares the event loop with the HTTP server.
 6. After field validation, the configure handler activates the station interface alongside the AP and tries the submitted hostname, SSID, and password for up to 20 seconds, yielding to the event loop while waiting. It disconnects and deactivates the station interface afterward. Invalid fields or a failed connection redisplay the form without saving.
 7. After a successful test, `save_settings()` updates `config.py`. A coroutine waits three seconds so the confirmation response can be sent and then calls `machine.reset()`. The next boot uses normal station mode.
@@ -73,16 +74,16 @@ The HTTP application and setup-mode DNS task or normal-mode worker share the `ua
 
 ### HTTP and WebSocket routes
 
-- `GET /` renders `templates/config.html` in setup mode and `templates/index.html` in normal mode.
+- `GET /` renders `templates/config.html` in setup mode and `templates/index.html` in normal mode. The normal route supplies eight button records containing numeric identifiers and HTML-escaped names from `CFG.ANTENNA_NAMES`.
 - `POST /configure` exists only in setup mode. It validates and tests the submitted settings, writes `config.py` only after a successful Wi-Fi connection, and schedules a reset after saving.
 - `GET /static/<path:path>` serves files beneath `static/` in both modes; paths containing `..` are rejected with a 404 response.
 - Unmatched setup-mode HTTP paths receive a 302 redirect to `PORTAL_URL`. This handles common operating-system captive-portal probes without maintaining a list of vendor-specific paths.
 - `WebSocket /ws` exists only in normal mode. Text messages `1` through `8` invoke their corresponding button handlers, which currently log the selection. Every received message is converted with `str(data)` and sent back as an acknowledgment; no I²C antenna-switch operation is implemented yet.
-- `GET /reset_config` exists only in normal mode. It restores the default Wi-Fi, hostname, and I²C settings in `config.py`, returns a confirmation page, and schedules a reboot into setup mode. A save failure returns an error without scheduling a reboot.
+- `GET /reset_config` exists only in normal mode. It restores the default Wi-Fi, hostname, I²C settings, and numeric antenna names in `config.py`, returns a confirmation page, and schedules a reboot into setup mode. A save failure returns an error without scheduling a reboot.
 
 The template loader compiles templates on demand. It generates `templates/index_html.py` and `templates/config_html.py`, and its recompiling loader replaces generated modules when their HTML sources are newer. Edit the HTML files, not the generated modules. The device filesystem must permit this generation unless up-to-date compiled templates are deployed.
 
-The normal-mode browser builds a plain `ws://` URL from the current hostname and optional port. After loading the page, it opens `/ws`, sends the text message `ping` every 500 ms, logs received events, and schedules reconnection two seconds after a disconnect. The eight numbered antenna buttons send their numbers as text messages. Pressing a connected button gives it a green `selected` background and restores the default color on every other button. They are disabled while disconnected and enabled when the WebSocket opens.
+The normal-mode browser builds a plain `ws://` URL from the current hostname and optional port. After loading the page, it opens `/ws`, sends the text message `ping` every 500 ms, logs received events, and schedules reconnection two seconds after a disconnect. The eight antenna buttons display their configured names but send their numeric identifiers as text messages. Pressing a connected button gives it a green `selected` background and restores the default color on every other button. They are disabled while disconnected and enabled when the WebSocket opens.
 
 ## Build, test, and deployment
 

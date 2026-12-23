@@ -7,6 +7,7 @@ _DEFAULT_SETTINGS = {
     'HOSTNAME': 'antswitch',
     'I2C_SCL_PIN': 22,
     'I2C_SDA_PIN': 21,
+    'ANTENNA_NAMES': ('1', '2', '3', '4', '5', '6', '7', '8'),
 }
 
 
@@ -16,6 +17,7 @@ class Config:
     HOSTNAME = _DEFAULT_SETTINGS['HOSTNAME']
     I2C_SCL_PIN = _DEFAULT_SETTINGS['I2C_SCL_PIN']
     I2C_SDA_PIN = _DEFAULT_SETTINGS['I2C_SDA_PIN']
+    ANTENNA_NAMES = _DEFAULT_SETTINGS['ANTENNA_NAMES']
     SETUP_AP_IP = '10.10.10.1'
 
     @classmethod
@@ -30,6 +32,7 @@ _CONFIG_FIELDS = (
     'HOSTNAME',
     'I2C_SCL_PIN',
     'I2C_SDA_PIN',
+    'ANTENNA_NAMES',
 )
 
 

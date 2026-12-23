@@ -34,6 +34,8 @@
                 font-size: 1.5rem;
                 font-weight: bold;
                 min-height: 4rem;
+                overflow-wrap: anywhere;
+                padding: 0.5rem;
             }
             .antenna-button.selected {
                 background: #24743a;
@@ -53,14 +55,9 @@
     <main>
         <h1>ANT SWITCH</h1>
         <div class="button-grid">
-            <button class="antenna-button" type="button" onclick="selectAntenna(1)" aria-label="Antenna 1" disabled>1</button>
-            <button class="antenna-button" type="button" onclick="selectAntenna(2)" aria-label="Antenna 2" disabled>2</button>
-            <button class="antenna-button" type="button" onclick="selectAntenna(3)" aria-label="Antenna 3" disabled>3</button>
-            <button class="antenna-button" type="button" onclick="selectAntenna(4)" aria-label="Antenna 4" disabled>4</button>
-            <button class="antenna-button" type="button" onclick="selectAntenna(5)" aria-label="Antenna 5" disabled>5</button>
-            <button class="antenna-button" type="button" onclick="selectAntenna(6)" aria-label="Antenna 6" disabled>6</button>
-            <button class="antenna-button" type="button" onclick="selectAntenna(7)" aria-label="Antenna 7" disabled>7</button>
-            <button class="antenna-button" type="button" onclick="selectAntenna(8)" aria-label="Antenna 8" disabled>8</button>
+            {% for button in d['buttons'] %}
+            <button class="antenna-button" type="button" onclick="selectAntenna({{ button['number'] }})" aria-label="Antenna {{ button['number'] }}: {{ button['name'] }}" disabled>{{ button['name'] }}</button>
+            {% endfor %}
         </div>
     </main>
     <script type="text/javascript">

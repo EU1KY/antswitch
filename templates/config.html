@@ -110,6 +110,31 @@
 
                     <label for="i2c_sda_pin">I2C SDA GPIO</label>
                     <input id="i2c_sda_pin" name="i2c_sda_pin" type="number" value="{{ d['values']['I2C_SDA_PIN'] }}" min="0" max="48" step="1" required>
+
+                    <h2>Antenna button names</h2>
+                    <label for="antenna_name_1">Antenna 1</label>
+                    <input id="antenna_name_1" name="antenna_name_1" type="text" value="{{ d['values']['ANTENNA_NAMES'][0] }}" maxlength="32" required>
+
+                    <label for="antenna_name_2">Antenna 2</label>
+                    <input id="antenna_name_2" name="antenna_name_2" type="text" value="{{ d['values']['ANTENNA_NAMES'][1] }}" maxlength="32" required>
+
+                    <label for="antenna_name_3">Antenna 3</label>
+                    <input id="antenna_name_3" name="antenna_name_3" type="text" value="{{ d['values']['ANTENNA_NAMES'][2] }}" maxlength="32" required>
+
+                    <label for="antenna_name_4">Antenna 4</label>
+                    <input id="antenna_name_4" name="antenna_name_4" type="text" value="{{ d['values']['ANTENNA_NAMES'][3] }}" maxlength="32" required>
+
+                    <label for="antenna_name_5">Antenna 5</label>
+                    <input id="antenna_name_5" name="antenna_name_5" type="text" value="{{ d['values']['ANTENNA_NAMES'][4] }}" maxlength="32" required>
+
+                    <label for="antenna_name_6">Antenna 6</label>
+                    <input id="antenna_name_6" name="antenna_name_6" type="text" value="{{ d['values']['ANTENNA_NAMES'][5] }}" maxlength="32" required>
+
+                    <label for="antenna_name_7">Antenna 7</label>
+                    <input id="antenna_name_7" name="antenna_name_7" type="text" value="{{ d['values']['ANTENNA_NAMES'][6] }}" maxlength="32" required>
+
+                    <label for="antenna_name_8">Antenna 8</label>
+                    <input id="antenna_name_8" name="antenna_name_8" type="text" value="{{ d['values']['ANTENNA_NAMES'][7] }}" maxlength="32" required>
                 </fieldset>
                 <button type="submit">Test, save, and reboot</button>
                 <p class="help">WiFi verification can take up to 20 seconds. Settings are saved only after a successful connection.</p>

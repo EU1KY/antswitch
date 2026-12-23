@@ -35,6 +35,7 @@ def current_settings():
         'HOSTNAME': CFG.HOSTNAME,
         'I2C_SCL_PIN': CFG.I2C_SCL_PIN,
         'I2C_SDA_PIN': CFG.I2C_SDA_PIN,
+        'ANTENNA_NAMES': tuple(CFG.ANTENNA_NAMES),
     }
 
 
@@ -46,7 +47,10 @@ def html_escape(value):
 def render_configuration(values, errors=None, saved=False):
     escaped_values = {}
     for name, value in values.items():
-        escaped_values[name] = html_escape(value)
+        if isinstance(value, (tuple, list)):
+            escaped_values[name] = [html_escape(item) for item in value]
+        else:
+            escaped_values[name] = html_escape(value)
         print(name, escaped_values[name])
     escaped_errors = [html_escape(error) for error in (errors or [])]
     return render_template('config.html', values=escaped_values,
@@ -84,6 +88,21 @@ def validate_settings(values):
     if not hostname_valid:
         errors.append('The hostname must be 1-63 letters, digits, or hyphens '
                       'and cannot start or end with a hyphen.')
+
+    antenna_names = values['ANTENNA_NAMES']
+    if len(antenna_names) != 8:
+        errors.append('Exactly eight antenna names are required.')
+    else:
+        normalized_names = []
+        for number, name in enumerate(antenna_names, 1):
+            name = name.strip()
+            normalized_names.append(name)
+            if not name:
+                errors.append('Enter a name for antenna {}.'.format(number))
+            elif len(name.encode('utf-8')) > 32:
+                errors.append('The antenna {} name must be at most 32 UTF-8 '
+                              'bytes.'.format(number))
+        values['ANTENNA_NAMES'] = tuple(normalized_names)
 
     for name, label in (('I2C_SCL_PIN', 'SCL'), ('I2C_SDA_PIN', 'SDA')):
         try:
@@ -204,6 +223,9 @@ if SETUP_MODE:
             'HOSTNAME': form.get('hostname', ''),
             'I2C_SCL_PIN': form.get('i2c_scl_pin', '').strip(),
             'I2C_SDA_PIN': form.get('i2c_sda_pin', '').strip(),
+            'ANTENNA_NAMES': tuple(
+                form.get('antenna_name_{}'.format(number), '')
+                for number in range(1, 9)),
         }
         errors = validate_settings(values)
         if errors:
@@ -231,7 +253,10 @@ else:
     # root route
     @app.route('/')
     async def index(request):
-        return render_template('index.html')
+        buttons = []
+        for number, name in enumerate(CFG.ANTENNA_NAMES, 1):
+            buttons.append({'number': number, 'name': html_escape(name)})
+        return render_template('index.html', buttons=buttons)
 
     @app.route('/reset_config')
     async def reset_config(request):
