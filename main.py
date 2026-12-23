@@ -45,6 +45,7 @@ def render_configuration(values, errors=None, saved=False):
     escaped_values = {}
     for name, value in values.items():
         escaped_values[name] = html_escape(value)
+        print(name, escaped_values[name])
     escaped_errors = [html_escape(error) for error in (errors or [])]
     return render_template('config.html', values=escaped_values,
                            errors=escaped_errors, saved=saved)
@@ -125,6 +126,7 @@ async def reboot_device():
 if SETUP_MODE:
     @app.route('/')
     async def index(request):
+        print(request)
         return render_configuration(current_settings())
 
     @app.route('/configure', methods=['POST'])
@@ -173,8 +175,6 @@ else:
     @app.route('/ws')
     @with_websocket
     async def ws_request_handler(request, ws):
-        global azimuth
-        global target
         while True:
             data = await ws.receive()
             # TODO handle data here

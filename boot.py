@@ -5,6 +5,7 @@ import esp
 esp.osdebug(None)
 import network
 import gc
+import time
 from config import Config as CFG
 
 if CFG.is_configured():
@@ -20,10 +21,13 @@ if CFG.is_configured():
     import uftpd
 else:
     ap = network.WLAN(network.AP_IF)
+    ap.active(False)
+    time.sleep(0.2)
+    ap.config(essid='antswitch-setup', password='', authmode=network.AUTH_OPEN)
+    ap.ifconfig(('10.10.10.1', '255.255.255.0', '10.10.10.1', '8.8.8.8'))
     ap.active(True)
-    ap.config(essid='antswitch-setup', password='',
-              authmode=network.AUTH_OPEN)
+    while not ap.active():
+        time.sleep(0.1)
     gc.enable()
-    print('WiFi is not configured. Connect to "antswitch-setup" and open '
-          'http://{}/'.format(ap.ifconfig()[0]))
+    print('WiFi is not configured. Connect to "antswitch-setup" and open http://{}/'.format(ap.ifconfig()[0]))
     print(ap.ifconfig())
