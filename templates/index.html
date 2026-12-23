@@ -35,6 +35,9 @@
                 font-weight: bold;
                 min-height: 4rem;
             }
+            .antenna-button.selected {
+                background: #24743a;
+            }
             .antenna-button:disabled {
                 background: #808080;
                 cursor: default;
@@ -95,8 +98,16 @@
         }
 
         function selectAntenna(number) {
-          if (websocket && websocket.readyState === WebSocket.OPEN)
+          if (websocket && websocket.readyState === WebSocket.OPEN) {
+            var buttons = document.querySelectorAll(".antenna-button");
+            for (var i = 0; i < buttons.length; i++) {
+              if (i + 1 === number)
+                buttons[i].classList.add("selected");
+              else
+                buttons[i].classList.remove("selected");
+            }
             websocket.send(String(number));
+          }
         }
 
         function disconDetected() {

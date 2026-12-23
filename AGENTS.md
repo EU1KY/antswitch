@@ -82,7 +82,7 @@ The HTTP application and setup-mode DNS task or normal-mode worker share the `ua
 
 The template loader compiles templates on demand. It generates `templates/index_html.py` and `templates/config_html.py`, and its recompiling loader replaces generated modules when their HTML sources are newer. Edit the HTML files, not the generated modules. The device filesystem must permit this generation unless up-to-date compiled templates are deployed.
 
-The normal-mode browser builds a plain `ws://` URL from the current hostname and optional port. After loading the page, it opens `/ws`, sends the text message `ping` every 500 ms, logs received events, and schedules reconnection two seconds after a disconnect. The eight numbered antenna buttons send their numbers as text messages. They are disabled while disconnected and enabled when the WebSocket opens.
+The normal-mode browser builds a plain `ws://` URL from the current hostname and optional port. After loading the page, it opens `/ws`, sends the text message `ping` every 500 ms, logs received events, and schedules reconnection two seconds after a disconnect. The eight numbered antenna buttons send their numbers as text messages. Pressing a connected button gives it a green `selected` background and restores the default color on every other button. They are disabled while disconnected and enabled when the WebSocket opens.
 
 ## Build, test, and deployment
 
