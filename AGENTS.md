@@ -4,7 +4,7 @@
 
 This repository contains antenna-switch firmware for an **ESP32-S3 running MicroPython**. It combines Wi-Fi startup, an open access-point setup mode for initially unconfigured devices, a background FTP server during normal operation, an asynchronous HTTP/WebSocket server, and browser-based web interfaces.
 
-The antenna-switch application is currently at the scaffolding stage. During normal operation the I²C bus is initialized, but no device transactions or antenna-switch control logic are implemented. The WebSocket handler echoes received data, `worker_task()` is a TODO, and the main HTML page contains connection-management JavaScript but no switch controls or telemetry display.
+The antenna-switch application is currently at the scaffolding stage. During normal operation the I²C bus is initialized, but no device transactions or antenna-switch control logic are implemented. The main HTML page has eight antenna buttons whose WebSocket handlers currently log the selected button; `worker_task()` remains a TODO.
 
 The application code uses MicroPython Python, HTML, CSS, and inline browser JavaScript. The root project is released under the **Unlicense**; bundled third-party Python modules carry their own MIT license notices.
 
@@ -77,12 +77,12 @@ The HTTP application and setup-mode DNS task or normal-mode worker share the `ua
 - `POST /configure` exists only in setup mode. It validates and tests the submitted settings, writes `config.py` only after a successful Wi-Fi connection, and schedules a reset after saving.
 - `GET /static/<path:path>` serves files beneath `static/` in both modes; paths containing `..` are rejected with a 404 response.
 - Unmatched setup-mode HTTP paths receive a 302 redirect to `PORTAL_URL`. This handles common operating-system captive-portal probes without maintaining a list of vendor-specific paths.
-- `WebSocket /ws` exists only in normal mode. It receives messages and sends back `str(data)`. Message-based antenna control is marked TODO.
+- `WebSocket /ws` exists only in normal mode. Text messages `1` through `8` invoke their corresponding button handlers, which currently log the selection. Every received message is converted with `str(data)` and sent back as an acknowledgment; no I²C antenna-switch operation is implemented yet.
 - `GET /reset_config` exists only in normal mode. It restores the default Wi-Fi, hostname, and I²C settings in `config.py`, returns a confirmation page, and schedules a reboot into setup mode. A save failure returns an error without scheduling a reboot.
 
 The template loader compiles templates on demand. It generates `templates/index_html.py` and `templates/config_html.py`, and its recompiling loader replaces generated modules when their HTML sources are newer. Edit the HTML files, not the generated modules. The device filesystem must permit this generation unless up-to-date compiled templates are deployed.
 
-The normal-mode browser builds a plain `ws://` URL from the current hostname and optional port. After loading the page, it opens `/ws`, sends the text message `ping` every 500 ms, logs received events, and schedules reconnection two seconds after a disconnect. The page has no other user-interface behavior at present.
+The normal-mode browser builds a plain `ws://` URL from the current hostname and optional port. After loading the page, it opens `/ws`, sends the text message `ping` every 500 ms, logs received events, and schedules reconnection two seconds after a disconnect. The eight numbered antenna buttons send their numbers as text messages. They are disabled while disconnected and enabled when the WebSocket opens.
 
 ## Build, test, and deployment
 
@@ -96,7 +96,7 @@ Deployment is manual to an ESP32-S3 board. No deployment tool, firmware version,
 
 With the placeholder credentials, connect a client to the open `antswitch-setup` AP. Its captive-portal detection should open the configuration page automatically; otherwise open the printed HTTP address. Submit valid settings to test them, save them, and reboot. Alternatively, set the Wi-Fi values directly in `config.py` before booting. During normal operation, use the station IP address printed on the serial console to reach the HTTP and FTP services.
 
-Full verification requires the target board, network, and attached hardware. Exercise both boot paths: confirm the open AP, DNS responses, automatic captive-portal opening on the intended client operating systems, and setup page with placeholder credentials; verify malformed fields and incorrect Wi-Fi credentials do not modify `config.py`; confirm valid credentials save and cause a reboot; then check normal Wi-Fi and FTP startup, static-file loading, WebSocket `ping` echoes, and reconnection. Exercise I²C changes with the actual attached hardware. A syntax-only host check does not validate MicroPython compatibility, pin availability, network behavior, DNS and HTTP concurrency, automatic portal detection, file replacement on the device filesystem, or hardware operation.
+Full verification requires the target board, network, and attached hardware. Exercise both boot paths: confirm the open AP, DNS responses, automatic captive-portal opening on the intended client operating systems, and setup page with placeholder credentials; verify malformed fields and incorrect Wi-Fi credentials do not modify `config.py`; confirm valid credentials save and cause a reboot; then check normal Wi-Fi and FTP startup, static-file loading, all eight antenna button messages and acknowledgments, WebSocket `ping` echoes, and reconnection. Exercise I²C changes with the actual attached hardware. A syntax-only host check does not validate MicroPython compatibility, pin availability, network behavior, DNS and HTTP concurrency, automatic portal detection, file replacement on the device filesystem, or hardware operation.
 
 ## Development conventions
 

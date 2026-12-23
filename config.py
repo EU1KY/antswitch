@@ -59,7 +59,8 @@ def save_settings(settings, filename='config.py'):
     temporary = filename + '.tmp'
     backup = filename + '.bak'
     with open(temporary, 'w') as config_file:
-        config_file.writelines(lines)
+        for line in lines:
+            config_file.write(line)
 
     try:
         os.rename(temporary, filename)

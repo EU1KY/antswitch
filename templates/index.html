@@ -13,9 +13,53 @@
                 font-family: sans-serif;
                 background-color: #d8d8d8;
             }
+            main {
+                margin: 2rem auto;
+                max-width: 30rem;
+                padding: 1rem;
+                text-align: center;
+            }
+            .button-grid {
+                display: grid;
+                gap: 0.75rem;
+                grid-template-columns: repeat(4, 1fr);
+            }
+            .antenna-button {
+                background: #175a9c;
+                border: 0;
+                border-radius: 0.25rem;
+                color: #ffffff;
+                cursor: pointer;
+                font: inherit;
+                font-size: 1.5rem;
+                font-weight: bold;
+                min-height: 4rem;
+            }
+            .antenna-button:disabled {
+                background: #808080;
+                cursor: default;
+            }
+            @media (max-width: 20rem) {
+                .button-grid {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+            }
         </style>
     </head>
     <body>
+    <main>
+        <h1>ANT SWITCH</h1>
+        <div class="button-grid">
+            <button class="antenna-button" type="button" onclick="selectAntenna(1)" aria-label="Antenna 1" disabled>1</button>
+            <button class="antenna-button" type="button" onclick="selectAntenna(2)" aria-label="Antenna 2" disabled>2</button>
+            <button class="antenna-button" type="button" onclick="selectAntenna(3)" aria-label="Antenna 3" disabled>3</button>
+            <button class="antenna-button" type="button" onclick="selectAntenna(4)" aria-label="Antenna 4" disabled>4</button>
+            <button class="antenna-button" type="button" onclick="selectAntenna(5)" aria-label="Antenna 5" disabled>5</button>
+            <button class="antenna-button" type="button" onclick="selectAntenna(6)" aria-label="Antenna 6" disabled>6</button>
+            <button class="antenna-button" type="button" onclick="selectAntenna(7)" aria-label="Antenna 7" disabled>7</button>
+            <button class="antenna-button" type="button" onclick="selectAntenna(8)" aria-label="Antenna 8" disabled>8</button>
+        </div>
+    </main>
     <script type="text/javascript">
         var config = { responsive: true };
 
@@ -44,9 +88,21 @@
           websocket.onmessage = onMessage;
         }
 
+        function setButtonsEnabled(enabled) {
+          var buttons = document.querySelectorAll(".antenna-button");
+          for (var i = 0; i < buttons.length; i++)
+            buttons[i].disabled = !enabled;
+        }
+
+        function selectAntenna(number) {
+          if (websocket && websocket.readyState === WebSocket.OPEN)
+            websocket.send(String(number));
+        }
+
         function disconDetected() {
             console.log("Disconnection detected");
             disconnectionDetected = true;
+            setButtonsEnabled(false);
             clearInterval(pingId);
             pingId = null;
             clearTimeout(tm);
@@ -59,6 +115,7 @@
 
         function onOpen(event) {
           console.log("Connected to WebSocket");
+          setButtonsEnabled(true);
           pingId = setInterval(ping, 500);
         }
 

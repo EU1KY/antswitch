@@ -248,14 +248,52 @@ else:
                 'network and open <a href="{0}">{0}</a> to configure the '
                 'device.</p>'.format(PORTAL_URL))
 
+    async def button_1_handler():
+        print('Button 1 pressed')
+
+    async def button_2_handler():
+        print('Button 2 pressed')
+
+    async def button_3_handler():
+        print('Button 3 pressed')
+
+    async def button_4_handler():
+        print('Button 4 pressed')
+
+    async def button_5_handler():
+        print('Button 5 pressed')
+
+    async def button_6_handler():
+        print('Button 6 pressed')
+
+    async def button_7_handler():
+        print('Button 7 pressed')
+
+    async def button_8_handler():
+        print('Button 8 pressed')
+
+    button_handlers = {
+        '1': button_1_handler,
+        '2': button_2_handler,
+        '3': button_3_handler,
+        '4': button_4_handler,
+        '5': button_5_handler,
+        '6': button_6_handler,
+        '7': button_7_handler,
+        '8': button_8_handler,
+    }
+
     # WebSocket request handler
     @app.route('/ws')
     @with_websocket
     async def ws_request_handler(request, ws):
         while True:
             data = await ws.receive()
-            # TODO handle data here
-            await ws.send(str(data))
+            message = str(data)
+            handler = button_handlers.get(message)
+            if handler is not None:
+                await handler()
+            await ws.send(message)
 
 
 # Static CSS/JS
