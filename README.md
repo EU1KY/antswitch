@@ -1,5 +1,7 @@
 # EU1KY Antenna Switch
 
+Vibe-coded it just for fun. I made this tool for myself, and could do it manually in a couple of hours - but tried AI to do the job. And it did it.
+
 EU1KY Antenna Switch is MicroPython firmware for an ESP32-S3-based, eight-position antenna switch. It provides a browser interface for selecting an antenna, a guided first-time Wi-Fi setup, persistent antenna names, and FTP access to the device filesystem.
 
 The web interface is dark-themed and works without a JavaScript framework or a frontend build step. The Python web server, WebSocket support, template engine, and FTP server are included in this repository.
