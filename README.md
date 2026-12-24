@@ -4,6 +4,8 @@ EU1KY Antenna Switch is MicroPython firmware for an ESP32-S3-based, eight-positi
 
 The web interface is dark-themed and works without a JavaScript framework or a frontend build step. The Python web server, WebSocket support, template engine, and FTP server are included in this repository.
 
+![UI](https://github.com/user-attachments/assets/7256d177-edb5-4773-a7d6-21f7bb353529)
+
 ## Current status
 
 The web interface and configuration workflow are implemented. Selecting a button updates the shared selection, activates its configured GPIO output, deactivates every other output, and logs the selection. The background worker is still to be implemented.
