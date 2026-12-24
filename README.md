@@ -29,7 +29,9 @@ The firmware targets an ESP32-S3 running MicroPython. Its default settings are i
 | `WIFI_PASSWD` | `Your_WiFi_password` | Wi-Fi password; blank is allowed for an open network |
 | `HOSTNAME` | `antswitch` | DHCP hostname |
 | `ANTENNA_NAMES` | `1` through `8` | Labels for the eight buttons |
-| `BUTTON_PINS` | `(12, 14, 27, 26, 25, 33, 32, 35)` | Output GPIOs for buttons 1 through 8 |
+| `BUTTON_PINS` | `(4, 5, 13, 14, 16, 17, 18, 21)` | Output GPIOs for buttons 1 through 8 |
+
+The defaults target ESP32-WROOM and ESP32-S3 boards. On classic ESP32, attached circuitry must allow GPIO5 to remain high during boot. On classic ESP32-WROVER modules, replace GPIO16 and GPIO17 because they are reserved for PSRAM.
 
 ## First-time setup
 
