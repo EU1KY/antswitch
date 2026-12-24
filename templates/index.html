@@ -9,9 +9,13 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="stylesheet" href="static/static.css">
         <style>
+            :root {
+                color-scheme: dark;
+            }
             body {
+                background-color: #121212;
+                color: #e6e6e6;
                 font-family: sans-serif;
-                background-color: #d8d8d8;
             }
             main {
                 margin: 2rem auto;
@@ -31,7 +35,7 @@
                 min-width: 0;
             }
             .antenna-button {
-                background: #175a9c;
+                background: #1f5f8b;
                 border: 0;
                 border-radius: 0.25rem;
                 color: #ffffff;
@@ -45,23 +49,28 @@
                 width: 100%;
             }
             .antenna-button.selected {
-                background: #24743a;
+                background: #2d6a4f;
             }
             .antenna-button:disabled {
-                background: #808080;
+                background: #3a3a3a;
+                color: #888888;
                 cursor: default;
             }
             .name-edit-controls button {
                 background: transparent;
                 border: 0;
-                color: #174f84;
+                color: #8ecafc;
                 cursor: pointer;
                 font: inherit;
                 font-size: 0.85rem;
                 padding: 0.4rem;
             }
             .antenna-name-input {
+                background: #1e1e1e;
+                border: 1px solid #4a4a4a;
+                border-radius: 0.25rem;
                 box-sizing: border-box;
+                color: #f0f0f0;
                 font: inherit;
                 min-height: 4rem;
                 padding: 0.5rem;
@@ -73,10 +82,10 @@
                 justify-content: center;
             }
             .name-status {
-                color: #24743a;
+                color: #6fd38a;
             }
             .name-status.error {
-                color: #b42318;
+                color: #ff7b72;
             }
             .name-status:empty {
                 display: none;
