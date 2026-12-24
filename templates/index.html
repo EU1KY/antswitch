@@ -51,7 +51,6 @@
                 background: #808080;
                 cursor: default;
             }
-            .rename-button,
             .name-edit-controls button {
                 background: transparent;
                 border: 0;
@@ -60,9 +59,6 @@
                 font: inherit;
                 font-size: 0.85rem;
                 padding: 0.4rem;
-            }
-            .rename-button {
-                margin-top: 0.25rem;
             }
             .antenna-name-input {
                 box-sizing: border-box;
@@ -98,9 +94,8 @@
         <div class="button-grid">
             {% for button in d['buttons'] %}
             <div class="antenna-item" data-number="{{ button['number'] }}">
-                <button id="antenna-button-{{ button['number'] }}" class="antenna-button{% if button['selected'] %} selected{% endif %}" type="button" onclick="selectAntenna({{ button['number'] }})" aria-label="Antenna {{ button['number'] }}: {{ button['name'] }}" disabled>{{ button['name'] }}</button>
+                <button id="antenna-button-{{ button['number'] }}" class="antenna-button{% if button['selected'] %} selected{% endif %}" type="button" onclick="selectAntenna({{ button['number'] }})" oncontextmenu="startRenaming({{ button['number'] }}); return false;" aria-label="Antenna {{ button['number'] }}: {{ button['name'] }}" disabled>{{ button['name'] }}</button>
                 <input id="antenna-name-{{ button['number'] }}" class="antenna-name-input" type="text" value="{{ button['name'] }}" maxlength="32" aria-label="New name for antenna {{ button['number'] }}" autocapitalize="off" spellcheck="false" onkeydown="handleNameKey(event, {{ button['number'] }})" hidden>
-                <button id="rename-button-{{ button['number'] }}" class="rename-button" type="button" onclick="startRenaming({{ button['number'] }})">Rename</button>
                 <div id="name-controls-{{ button['number'] }}" class="name-edit-controls" hidden>
                     <button id="save-name-{{ button['number'] }}" type="button" onclick="saveName({{ button['number'] }})">Save</button>
                     <button type="button" onclick="cancelRenaming()">Cancel</button>
@@ -189,7 +184,6 @@
           setRenamePending(false);
           document.getElementById("antenna-button-" + editingNumber).hidden = false;
           document.getElementById("antenna-name-" + editingNumber).hidden = true;
-          document.getElementById("rename-button-" + editingNumber).hidden = false;
           document.getElementById("name-controls-" + editingNumber).hidden = true;
           editingNumber = null;
         }
@@ -204,7 +198,6 @@
           input.value = button.textContent;
           button.hidden = true;
           input.hidden = false;
-          document.getElementById("rename-button-" + number).hidden = true;
           document.getElementById("name-controls-" + number).hidden = false;
           showNameStatus("", false);
           input.focus();
