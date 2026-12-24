@@ -6,6 +6,7 @@ _DEFAULT_SETTINGS = {
     'WIFI_PASSWD': 'Your_WiFi_password',
     'HOSTNAME': 'antswitch',
     'ANTENNA_NAMES': ('1', '2', '3', '4', '5', '6', '7', '8'),
+    'BUTTON_PINS': (4, 5, 13, 14, 16, 17, 18, 21),
 }
 
 
@@ -14,7 +15,7 @@ class Config:
     WIFI_PASSWD = _DEFAULT_SETTINGS['WIFI_PASSWD']
     HOSTNAME = _DEFAULT_SETTINGS['HOSTNAME']
     ANTENNA_NAMES = _DEFAULT_SETTINGS['ANTENNA_NAMES']
-    BUTTON_PINS = (4, 5, 13, 14, 16, 17, 18, 21)
+    BUTTON_PINS = _DEFAULT_SETTINGS['BUTTON_PINS']
     SETUP_AP_IP = '10.10.10.1'
 
     @classmethod
@@ -28,6 +29,7 @@ _CONFIG_FIELDS = (
     'WIFI_PASSWD',
     'HOSTNAME',
     'ANTENNA_NAMES',
+    'BUTTON_PINS',
 )
 
 

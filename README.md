@@ -38,7 +38,7 @@ The defaults target ESP32-WROOM and ESP32-S3 boards. On classic ESP32, attached 
 1. Copy the firmware to the ESP32-S3 while preserving the repository layout: `boot.py`, `main.py`, `config.py`, and `uftpd.py` at the filesystem root, with `lib/`, `static/`, and `templates/` beside them.
 2. Reset the board. With the placeholder Wi-Fi settings, it starts the open `antswitch-setup` access point.
 3. Connect a phone or computer to that access point. The configuration page should open through captive-portal detection; otherwise browse to `http://10.10.10.1/`.
-4. Enter the Wi-Fi settings, hostname, and antenna names. Submit the form to test the Wi-Fi connection.
+4. Enter the Wi-Fi settings, hostname, antenna names, and button GPIO pins. Submit the form to test the Wi-Fi connection.
 5. After a successful test, the settings are saved and the board reboots into normal station mode.
 
 The serial console prints the network address. Use that address to open the web interface after normal startup.

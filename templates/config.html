@@ -44,6 +44,17 @@
                 padding: 0.6rem;
                 width: 100%;
             }
+            .antenna-setting {
+                column-gap: 1rem;
+                display: flex;
+            }
+            .antenna-name {
+                flex: 1;
+                min-width: 0;
+            }
+            .antenna-pin {
+                flex: 0 0 6rem;
+            }
             button {
                 background: #175a9c;
                 border: 0;
@@ -81,7 +92,7 @@
             <p>Use the IP address printed on the device serial console or assigned by your router to open the antenna switch.</p>
             {% else %}
             <h1>ANT SWITCH Setup</h1>
-            <p>Enter the station WiFi credentials and antenna names. The device will test the WiFi connection before saving anything.</p>
+            <p>Enter the station WiFi credentials, antenna names, and GPIO pins. The device will test the WiFi connection before saving anything.</p>
             {% if d['errors'] %}
             <div class="errors" role="alert">
                 <strong>Settings were not saved:</strong>
@@ -105,30 +116,95 @@
                     <input id="hostname" name="hostname" type="text" value="{{ d['values']['HOSTNAME'] }}" maxlength="63" required autocapitalize="off" spellcheck="false">
                     <p class="help">Use letters, digits, and hyphens. This setting does not enable mDNS.</p>
 
-                    <h2>Antenna button names</h2>
-                    <label for="antenna_name_1">Antenna 1</label>
-                    <input id="antenna_name_1" name="antenna_name_1" type="text" value="{{ d['values']['ANTENNA_NAMES'][0] }}" maxlength="32" required>
+                    <h2>Antenna buttons</h2>
+                    <p class="help">Use output-capable GPIOs supported by your board. Each button must use a different pin.</p>
+                    <div class="antenna-setting">
+                        <div class="antenna-name">
+                            <label for="antenna_name_1">Antenna 1 name</label>
+                            <input id="antenna_name_1" name="antenna_name_1" type="text" value="{{ d['values']['ANTENNA_NAMES'][0] }}" maxlength="32" required>
+                        </div>
+                        <div class="antenna-pin">
+                            <label for="button_pin_1">GPIO pin</label>
+                            <input id="button_pin_1" name="button_pin_1" type="number" value="{{ d['values']['BUTTON_PINS'][0] }}" min="0" max="48" step="1" required>
+                        </div>
+                    </div>
 
-                    <label for="antenna_name_2">Antenna 2</label>
-                    <input id="antenna_name_2" name="antenna_name_2" type="text" value="{{ d['values']['ANTENNA_NAMES'][1] }}" maxlength="32" required>
+                    <div class="antenna-setting">
+                        <div class="antenna-name">
+                            <label for="antenna_name_2">Antenna 2 name</label>
+                            <input id="antenna_name_2" name="antenna_name_2" type="text" value="{{ d['values']['ANTENNA_NAMES'][1] }}" maxlength="32" required>
+                        </div>
+                        <div class="antenna-pin">
+                            <label for="button_pin_2">GPIO pin</label>
+                            <input id="button_pin_2" name="button_pin_2" type="number" value="{{ d['values']['BUTTON_PINS'][1] }}" min="0" max="48" step="1" required>
+                        </div>
+                    </div>
 
-                    <label for="antenna_name_3">Antenna 3</label>
-                    <input id="antenna_name_3" name="antenna_name_3" type="text" value="{{ d['values']['ANTENNA_NAMES'][2] }}" maxlength="32" required>
+                    <div class="antenna-setting">
+                        <div class="antenna-name">
+                            <label for="antenna_name_3">Antenna 3 name</label>
+                            <input id="antenna_name_3" name="antenna_name_3" type="text" value="{{ d['values']['ANTENNA_NAMES'][2] }}" maxlength="32" required>
+                        </div>
+                        <div class="antenna-pin">
+                            <label for="button_pin_3">GPIO pin</label>
+                            <input id="button_pin_3" name="button_pin_3" type="number" value="{{ d['values']['BUTTON_PINS'][2] }}" min="0" max="48" step="1" required>
+                        </div>
+                    </div>
 
-                    <label for="antenna_name_4">Antenna 4</label>
-                    <input id="antenna_name_4" name="antenna_name_4" type="text" value="{{ d['values']['ANTENNA_NAMES'][3] }}" maxlength="32" required>
+                    <div class="antenna-setting">
+                        <div class="antenna-name">
+                            <label for="antenna_name_4">Antenna 4 name</label>
+                            <input id="antenna_name_4" name="antenna_name_4" type="text" value="{{ d['values']['ANTENNA_NAMES'][3] }}" maxlength="32" required>
+                        </div>
+                        <div class="antenna-pin">
+                            <label for="button_pin_4">GPIO pin</label>
+                            <input id="button_pin_4" name="button_pin_4" type="number" value="{{ d['values']['BUTTON_PINS'][3] }}" min="0" max="48" step="1" required>
+                        </div>
+                    </div>
 
-                    <label for="antenna_name_5">Antenna 5</label>
-                    <input id="antenna_name_5" name="antenna_name_5" type="text" value="{{ d['values']['ANTENNA_NAMES'][4] }}" maxlength="32" required>
+                    <div class="antenna-setting">
+                        <div class="antenna-name">
+                            <label for="antenna_name_5">Antenna 5 name</label>
+                            <input id="antenna_name_5" name="antenna_name_5" type="text" value="{{ d['values']['ANTENNA_NAMES'][4] }}" maxlength="32" required>
+                        </div>
+                        <div class="antenna-pin">
+                            <label for="button_pin_5">GPIO pin</label>
+                            <input id="button_pin_5" name="button_pin_5" type="number" value="{{ d['values']['BUTTON_PINS'][4] }}" min="0" max="48" step="1" required>
+                        </div>
+                    </div>
 
-                    <label for="antenna_name_6">Antenna 6</label>
-                    <input id="antenna_name_6" name="antenna_name_6" type="text" value="{{ d['values']['ANTENNA_NAMES'][5] }}" maxlength="32" required>
+                    <div class="antenna-setting">
+                        <div class="antenna-name">
+                            <label for="antenna_name_6">Antenna 6 name</label>
+                            <input id="antenna_name_6" name="antenna_name_6" type="text" value="{{ d['values']['ANTENNA_NAMES'][5] }}" maxlength="32" required>
+                        </div>
+                        <div class="antenna-pin">
+                            <label for="button_pin_6">GPIO pin</label>
+                            <input id="button_pin_6" name="button_pin_6" type="number" value="{{ d['values']['BUTTON_PINS'][5] }}" min="0" max="48" step="1" required>
+                        </div>
+                    </div>
 
-                    <label for="antenna_name_7">Antenna 7</label>
-                    <input id="antenna_name_7" name="antenna_name_7" type="text" value="{{ d['values']['ANTENNA_NAMES'][6] }}" maxlength="32" required>
+                    <div class="antenna-setting">
+                        <div class="antenna-name">
+                            <label for="antenna_name_7">Antenna 7 name</label>
+                            <input id="antenna_name_7" name="antenna_name_7" type="text" value="{{ d['values']['ANTENNA_NAMES'][6] }}" maxlength="32" required>
+                        </div>
+                        <div class="antenna-pin">
+                            <label for="button_pin_7">GPIO pin</label>
+                            <input id="button_pin_7" name="button_pin_7" type="number" value="{{ d['values']['BUTTON_PINS'][6] }}" min="0" max="48" step="1" required>
+                        </div>
+                    </div>
 
-                    <label for="antenna_name_8">Antenna 8</label>
-                    <input id="antenna_name_8" name="antenna_name_8" type="text" value="{{ d['values']['ANTENNA_NAMES'][7] }}" maxlength="32" required>
+                    <div class="antenna-setting">
+                        <div class="antenna-name">
+                            <label for="antenna_name_8">Antenna 8 name</label>
+                            <input id="antenna_name_8" name="antenna_name_8" type="text" value="{{ d['values']['ANTENNA_NAMES'][7] }}" maxlength="32" required>
+                        </div>
+                        <div class="antenna-pin">
+                            <label for="button_pin_8">GPIO pin</label>
+                            <input id="button_pin_8" name="button_pin_8" type="number" value="{{ d['values']['BUTTON_PINS'][7] }}" min="0" max="48" step="1" required>
+                        </div>
+                    </div>
                 </fieldset>
                 <button type="submit">Test, save, and reboot</button>
                 <p class="help">WiFi verification can take up to 20 seconds. Settings are saved only after a successful connection.</p>

@@ -31,6 +31,7 @@ def current_settings():
         'WIFI_PASSWD': password,
         'HOSTNAME': CFG.HOSTNAME,
         'ANTENNA_NAMES': tuple(CFG.ANTENNA_NAMES),
+        'BUTTON_PINS': tuple(CFG.BUTTON_PINS),
     }
 
 
@@ -105,6 +106,29 @@ def validate_settings(values):
             if error:
                 errors.append(error)
         values['ANTENNA_NAMES'] = tuple(normalized_names)
+
+    button_pins = values['BUTTON_PINS']
+    if len(button_pins) != 8:
+        errors.append('Exactly eight button GPIO pins are required.')
+    else:
+        normalized_pins = []
+        pins_are_integers = True
+        for number, pin in enumerate(button_pins, 1):
+            try:
+                pin = int(pin)
+                if pin < 0 or pin > 48:
+                    errors.append('The GPIO pin for button {} must be between '
+                                  '0 and 48.'.format(number))
+            except (TypeError, ValueError):
+                errors.append('The GPIO pin for button {} must be an '
+                              'integer.'.format(number))
+                normalized_pins.append(pin)
+                pins_are_integers = False
+                continue
+            normalized_pins.append(pin)
+        values['BUTTON_PINS'] = tuple(normalized_pins)
+        if pins_are_integers and len(set(normalized_pins)) != 8:
+            errors.append('Each button must use a different GPIO pin.')
 
     return errors
 
@@ -212,6 +236,9 @@ if SETUP_MODE:
             'HOSTNAME': form.get('hostname', ''),
             'ANTENNA_NAMES': tuple(
                 form.get('antenna_name_{}'.format(number), '')
+                for number in range(1, 9)),
+            'BUTTON_PINS': tuple(
+                form.get('button_pin_{}'.format(number), '').strip()
                 for number in range(1, 9)),
         }
         errors = validate_settings(values)
