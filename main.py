@@ -1,3 +1,4 @@
+from machine import Pin
 import machine
 from microdot_asyncio import Microdot, Response, redirect, send_file
 from microdot_utemplate import render_template
@@ -236,6 +237,8 @@ if SETUP_MODE:
         asyncio.create_task(reboot_device())
         return render_configuration(values, saved=True)
 else:
+    button_pins = [Pin(pin, Pin.OUT, value=0) for pin in CFG.BUTTON_PINS]
+
     # root route
     @app.route('/')
     async def index(request):
@@ -262,7 +265,12 @@ else:
 
     def set_selected_button(number):
         global selected_button
+        for pin in button_pins:
+            pin.value(0)
+        button_pins[number - 1].value(1)
         selected_button = number
+
+    set_selected_button(selected_button)
 
     async def button_1_handler():
         set_selected_button(1)

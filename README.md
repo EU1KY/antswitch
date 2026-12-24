@@ -6,7 +6,7 @@ The web interface is dark-themed and works without a JavaScript framework or a f
 
 ## Current status
 
-The web interface and configuration workflow are implemented. Selecting a button updates the shared selection and logs it on the device. The background worker and hardware-control logic are still to be implemented.
+The web interface and configuration workflow are implemented. Selecting a button updates the shared selection, activates its configured GPIO output, deactivates every other output, and logs the selection. The background worker is still to be implemented.
 
 ## Features
 
@@ -14,7 +14,7 @@ The web interface and configuration workflow are implemented. Selecting a button
 - Right-click renaming, with names saved in `config.py` and synchronized to connected pages.
 - First-time setup through the open `antswitch-setup` Wi-Fi access point and a captive portal.
 - Wi-Fi credential testing before settings are saved.
-- Configurable hostname and antenna names.
+- Configurable hostname, antenna names, and button GPIO outputs.
 - HTTP and WebSocket browser interface during normal operation.
 - Background FTP server during normal operation.
 - Configuration reset through `GET /reset_config`.
@@ -29,6 +29,7 @@ The firmware targets an ESP32-S3 running MicroPython. Its default settings are i
 | `WIFI_PASSWD` | `Your_WiFi_password` | Wi-Fi password; blank is allowed for an open network |
 | `HOSTNAME` | `antswitch` | DHCP hostname |
 | `ANTENNA_NAMES` | `1` through `8` | Labels for the eight buttons |
+| `BUTTON_PINS` | `(12, 14, 27, 26, 25, 33, 32, 35)` | Output GPIOs for buttons 1 through 8 |
 
 ## First-time setup
 
