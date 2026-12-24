@@ -17,6 +17,7 @@ app = Microdot()
 Response.default_content_type = 'text/html'
 
 i2c = None
+selected_button = 1
 if not SETUP_MODE:
     i2c = I2C(0, scl=Pin(CFG.I2C_SCL_PIN), sda=Pin(CFG.I2C_SDA_PIN),
               freq=400000)
@@ -255,7 +256,8 @@ else:
     async def index(request):
         buttons = []
         for number, name in enumerate(CFG.ANTENNA_NAMES, 1):
-            buttons.append({'number': number, 'name': html_escape(name)})
+            buttons.append({'number': number, 'name': html_escape(name),
+                            'selected': number == selected_button})
         return render_template('index.html', buttons=buttons)
 
     @app.route('/reset_config')
@@ -273,28 +275,40 @@ else:
                 'network and open <a href="{0}">{0}</a> to configure the '
                 'device.</p>'.format(PORTAL_URL))
 
+    def set_selected_button(number):
+        global selected_button
+        selected_button = number
+
     async def button_1_handler():
+        set_selected_button(1)
         print('Button 1 pressed')
 
     async def button_2_handler():
+        set_selected_button(2)
         print('Button 2 pressed')
 
     async def button_3_handler():
+        set_selected_button(3)
         print('Button 3 pressed')
 
     async def button_4_handler():
+        set_selected_button(4)
         print('Button 4 pressed')
 
     async def button_5_handler():
+        set_selected_button(5)
         print('Button 5 pressed')
 
     async def button_6_handler():
+        set_selected_button(6)
         print('Button 6 pressed')
 
     async def button_7_handler():
+        set_selected_button(7)
         print('Button 7 pressed')
 
     async def button_8_handler():
+        set_selected_button(8)
         print('Button 8 pressed')
 
     button_handlers = {
@@ -312,6 +326,7 @@ else:
     @app.route('/ws')
     @with_websocket
     async def ws_request_handler(request, ws):
+        await ws.send(str(selected_button))
         while True:
             data = await ws.receive()
             message = str(data)

@@ -56,7 +56,7 @@
         <h1>ANT SWITCH</h1>
         <div class="button-grid">
             {% for button in d['buttons'] %}
-            <button class="antenna-button" type="button" onclick="selectAntenna({{ button['number'] }})" aria-label="Antenna {{ button['number'] }}: {{ button['name'] }}" disabled>{{ button['name'] }}</button>
+            <button class="antenna-button{% if button['selected'] %} selected{% endif %}" type="button" onclick="selectAntenna({{ button['number'] }})" aria-label="Antenna {{ button['number'] }}: {{ button['name'] }}" disabled>{{ button['name'] }}</button>
             {% endfor %}
         </div>
     </main>
@@ -94,15 +94,19 @@
             buttons[i].disabled = !enabled;
         }
 
+        function updateSelectedButton(number) {
+          var buttons = document.querySelectorAll(".antenna-button");
+          for (var i = 0; i < buttons.length; i++) {
+            if (i + 1 === number)
+              buttons[i].classList.add("selected");
+            else
+              buttons[i].classList.remove("selected");
+          }
+        }
+
         function selectAntenna(number) {
           if (websocket && websocket.readyState === WebSocket.OPEN) {
-            var buttons = document.querySelectorAll(".antenna-button");
-            for (var i = 0; i < buttons.length; i++) {
-              if (i + 1 === number)
-                buttons[i].classList.add("selected");
-              else
-                buttons[i].classList.remove("selected");
-            }
+            updateSelectedButton(number);
             websocket.send(String(number));
           }
         }
@@ -142,6 +146,9 @@
           if (disconnectionDetected) {
             disconnectionDetected = false;
           }
+          var number = parseInt(data, 10);
+          if (String(number) === data && number >= 1 && number <= 8)
+            updateSelectedButton(number);
         }
     </script>
     </body>
