@@ -19,10 +19,16 @@
                 padding: 1rem;
                 text-align: center;
             }
+            [hidden] {
+                display: none !important;
+            }
             .button-grid {
                 display: grid;
                 gap: 0.75rem;
                 grid-template-columns: repeat(4, 1fr);
+            }
+            .antenna-item {
+                min-width: 0;
             }
             .antenna-button {
                 background: #175a9c;
@@ -36,6 +42,7 @@
                 min-height: 4rem;
                 overflow-wrap: anywhere;
                 padding: 0.5rem;
+                width: 100%;
             }
             .antenna-button.selected {
                 background: #24743a;
@@ -43,6 +50,40 @@
             .antenna-button:disabled {
                 background: #808080;
                 cursor: default;
+            }
+            .rename-button,
+            .name-edit-controls button {
+                background: transparent;
+                border: 0;
+                color: #174f84;
+                cursor: pointer;
+                font: inherit;
+                font-size: 0.85rem;
+                padding: 0.4rem;
+            }
+            .rename-button {
+                margin-top: 0.25rem;
+            }
+            .antenna-name-input {
+                box-sizing: border-box;
+                font: inherit;
+                min-height: 4rem;
+                padding: 0.5rem;
+                text-align: center;
+                width: 100%;
+            }
+            .name-edit-controls {
+                display: flex;
+                justify-content: center;
+            }
+            .name-status {
+                color: #24743a;
+            }
+            .name-status.error {
+                color: #b42318;
+            }
+            .name-status:empty {
+                display: none;
             }
             @media (max-width: 20rem) {
                 .button-grid {
@@ -56,9 +97,18 @@
         <h1>ANT SWITCH</h1>
         <div class="button-grid">
             {% for button in d['buttons'] %}
-            <button class="antenna-button{% if button['selected'] %} selected{% endif %}" type="button" onclick="selectAntenna({{ button['number'] }})" aria-label="Antenna {{ button['number'] }}: {{ button['name'] }}" disabled>{{ button['name'] }}</button>
+            <div class="antenna-item" data-number="{{ button['number'] }}">
+                <button id="antenna-button-{{ button['number'] }}" class="antenna-button{% if button['selected'] %} selected{% endif %}" type="button" onclick="selectAntenna({{ button['number'] }})" aria-label="Antenna {{ button['number'] }}: {{ button['name'] }}" disabled>{{ button['name'] }}</button>
+                <input id="antenna-name-{{ button['number'] }}" class="antenna-name-input" type="text" value="{{ button['name'] }}" maxlength="32" aria-label="New name for antenna {{ button['number'] }}" autocapitalize="off" spellcheck="false" onkeydown="handleNameKey(event, {{ button['number'] }})" hidden>
+                <button id="rename-button-{{ button['number'] }}" class="rename-button" type="button" onclick="startRenaming({{ button['number'] }})">Rename</button>
+                <div id="name-controls-{{ button['number'] }}" class="name-edit-controls" hidden>
+                    <button id="save-name-{{ button['number'] }}" type="button" onclick="saveName({{ button['number'] }})">Save</button>
+                    <button type="button" onclick="cancelRenaming()">Cancel</button>
+                </div>
+            </div>
             {% endfor %}
         </div>
+        <p id="name-status" class="name-status" role="status" aria-live="polite"></p>
     </main>
     <script type="text/javascript">
         var config = { responsive: true };
@@ -73,6 +123,9 @@
         var disconnectionDetected = true;
         var pingId = null;
         var tm = null;
+        var editingNumber = null;
+        var renamePending = false;
+        var pendingName = null;
 
         window.addEventListener("load", onLoad);
 
@@ -111,6 +164,122 @@
           }
         }
 
+        function showNameStatus(message, isError) {
+          var status = document.getElementById("name-status");
+          status.textContent = message;
+          status.className = isError ? "name-status error" : "name-status";
+        }
+
+        function setRenamePending(pending) {
+          renamePending = pending;
+          if (!pending)
+            pendingName = null;
+          if (editingNumber === null)
+            return;
+          document.getElementById("antenna-name-" + editingNumber).disabled = pending;
+          var controls = document.getElementById("name-controls-" + editingNumber);
+          var buttons = controls.querySelectorAll("button");
+          for (var i = 0; i < buttons.length; i++)
+            buttons[i].disabled = pending;
+        }
+
+        function finishRenaming() {
+          if (editingNumber === null)
+            return;
+          setRenamePending(false);
+          document.getElementById("antenna-button-" + editingNumber).hidden = false;
+          document.getElementById("antenna-name-" + editingNumber).hidden = true;
+          document.getElementById("rename-button-" + editingNumber).hidden = false;
+          document.getElementById("name-controls-" + editingNumber).hidden = true;
+          editingNumber = null;
+        }
+
+        function startRenaming(number) {
+          if (renamePending)
+            return;
+          finishRenaming();
+          editingNumber = number;
+          var button = document.getElementById("antenna-button-" + number);
+          var input = document.getElementById("antenna-name-" + number);
+          input.value = button.textContent;
+          button.hidden = true;
+          input.hidden = false;
+          document.getElementById("rename-button-" + number).hidden = true;
+          document.getElementById("name-controls-" + number).hidden = false;
+          showNameStatus("", false);
+          input.focus();
+          input.select();
+        }
+
+        function cancelRenaming() {
+          if (renamePending)
+            return;
+          finishRenaming();
+          showNameStatus("", false);
+        }
+
+        function handleNameKey(event, number) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            saveName(number);
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            cancelRenaming();
+          }
+        }
+
+        function saveName(number) {
+          if (renamePending || editingNumber !== number)
+            return;
+          var input = document.getElementById("antenna-name-" + number);
+          var name = input.value.trim();
+          input.value = name;
+          if (!name) {
+            showNameStatus("Enter a name for antenna " + number + ".", true);
+            return;
+          }
+          if (new TextEncoder().encode(name).length > 32) {
+            showNameStatus("The antenna " + number + " name must be at most 32 UTF-8 bytes.", true);
+            return;
+          }
+          if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+            showNameStatus("Wait for the WebSocket connection before saving.", true);
+            return;
+          }
+          setRenamePending(true);
+          pendingName = name;
+          showNameStatus("Saving antenna " + number + " name...", false);
+          try {
+            websocket.send("rename:" + number + ":" + name);
+          } catch (error) {
+            setRenamePending(false);
+            showNameStatus("The name could not be sent: " + error, true);
+          }
+        }
+
+        function applyAntennaName(number, name) {
+          var button = document.getElementById("antenna-button-" + number);
+          button.textContent = name;
+          button.setAttribute("aria-label", "Antenna " + number + ": " + name);
+          if (editingNumber !== number)
+            document.getElementById("antenna-name-" + number).value = name;
+          if (editingNumber === number && renamePending && name === pendingName) {
+            finishRenaming();
+            showNameStatus("Antenna " + number + " name saved.", false);
+          }
+        }
+
+        function handleNameError(data) {
+          var separator = data.indexOf(":", 11);
+          var number = parseInt(data.slice(11, separator), 10);
+          var message = data.slice(separator + 1);
+          if (number === editingNumber) {
+            setRenamePending(false);
+            document.getElementById("antenna-name-" + number).focus();
+          }
+          showNameStatus(message, true);
+        }
+
         function disconDetected() {
             console.log("Disconnection detected");
             disconnectionDetected = true;
@@ -133,6 +302,10 @@
 
         function onClose(event) {
           console.log("Lost connection");
+          if (renamePending) {
+            setRenamePending(false);
+            showNameStatus("Connection closed before the rename was confirmed.", true);
+          }
           disconDetected()
         }
 
@@ -146,9 +319,20 @@
           if (disconnectionDetected) {
             disconnectionDetected = false;
           }
-          var number = parseInt(data, 10);
-          if (String(number) === data && number >= 1 && number <= 8)
-            updateSelectedButton(number);
+          if (data.indexOf("name-error:") === 0) {
+            handleNameError(data);
+            return;
+          }
+          if (data.indexOf("name:") === 0) {
+            var separator = data.indexOf(":", 5);
+            var number = parseInt(data.slice(5, separator), 10);
+            if (String(number) === data.slice(5, separator) && number >= 1 && number <= 8)
+              applyAntennaName(number, data.slice(separator + 1));
+            return;
+          }
+          var selectedNumber = parseInt(data, 10);
+          if (String(selectedNumber) === data && selectedNumber >= 1 && selectedNumber <= 8)
+            updateSelectedButton(selectedNumber);
         }
     </script>
     </body>

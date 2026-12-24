@@ -58,6 +58,16 @@ def render_configuration(values, errors=None, saved=False):
                            errors=escaped_errors, saved=saved)
 
 
+def validate_antenna_name(number, name):
+    name = name.strip()
+    if not name:
+        return name, 'Enter a name for antenna {}.'.format(number)
+    if len(name.encode('utf-8')) > 32:
+        return name, ('The antenna {} name must be at most 32 UTF-8 '
+                      'bytes.'.format(number))
+    return name, None
+
+
 def validate_settings(values):
     errors = []
     ssid = values['WIFI_SSID']
@@ -96,13 +106,10 @@ def validate_settings(values):
     else:
         normalized_names = []
         for number, name in enumerate(antenna_names, 1):
-            name = name.strip()
+            name, error = validate_antenna_name(number, name)
             normalized_names.append(name)
-            if not name:
-                errors.append('Enter a name for antenna {}.'.format(number))
-            elif len(name.encode('utf-8')) > 32:
-                errors.append('The antenna {} name must be at most 32 UTF-8 '
-                              'bytes.'.format(number))
+            if error:
+                errors.append(error)
         values['ANTENNA_NAMES'] = tuple(normalized_names)
 
     for name, label in (('I2C_SCL_PIN', 'SCL'), ('I2C_SDA_PIN', 'SDA')):
@@ -322,18 +329,63 @@ else:
         '8': button_8_handler,
     }
 
+    websocket_clients = set()
+
+    def save_antenna_name(number, name):
+        names = list(CFG.ANTENNA_NAMES)
+        names[number - 1] = name
+        values = current_settings()
+        values['ANTENNA_NAMES'] = tuple(names)
+        save_settings(values)
+        CFG.ANTENNA_NAMES = tuple(names)
+
+    async def rename_antenna(message, ws):
+        parts = message.split(':', 2)
+        number = 0
+        try:
+            number = int(parts[1])
+            if number < 1 or number > 8 or len(parts) != 3:
+                raise ValueError
+        except (IndexError, ValueError):
+            await ws.send('name-error:0:Invalid antenna rename request.')
+            return
+
+        name, error = validate_antenna_name(number, parts[2])
+        if error is None:
+            try:
+                save_antenna_name(number, name)
+            except (OSError, ValueError) as exc:
+                error = 'Could not save config.py: {}'.format(exc)
+        if error is not None:
+            await ws.send('name-error:{}:{}'.format(number, error))
+            return
+
+        response = 'name:{}:{}'.format(number, name)
+        for client in list(websocket_clients):
+            try:
+                await client.send(response)
+            except OSError:
+                websocket_clients.discard(client)
+
     # WebSocket request handler
     @app.route('/ws')
     @with_websocket
     async def ws_request_handler(request, ws):
-        await ws.send(str(selected_button))
-        while True:
-            data = await ws.receive()
-            message = str(data)
-            handler = button_handlers.get(message)
-            if handler is not None:
-                await handler()
-            await ws.send(message)
+        websocket_clients.add(ws)
+        try:
+            await ws.send(str(selected_button))
+            while True:
+                data = await ws.receive()
+                message = str(data)
+                if message.startswith('rename:'):
+                    await rename_antenna(message, ws)
+                    continue
+                handler = button_handlers.get(message)
+                if handler is not None:
+                    await handler()
+                await ws.send(message)
+        finally:
+            websocket_clients.discard(ws)
 
 
 # Static CSS/JS
