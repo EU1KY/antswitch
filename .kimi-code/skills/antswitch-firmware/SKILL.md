@@ -14,4 +14,4 @@ Follow the project guidance in `AGENTS.md` and inspect the relevant source befor
 - Edit `templates/index.html` and `static/static.css`; do not edit the generated `templates/index_html.py`.
 - Treat `lib/` and `uftpd.py` as vendored third-party code and retain their license notices.
 - Do not commit real Wi-Fi credentials.
-- Run applicable host-side checks, but rely on the target board and attached hardware to verify MicroPython compatibility, networking, WebSockets, FTP, and I²C behavior. Clearly report any hardware verification that could not be performed.
+- Run applicable host-side checks, but rely on the target board and attached hardware to verify MicroPython compatibility, networking, WebSockets, FTP, and hardware behavior. Clearly report any hardware verification that could not be performed.

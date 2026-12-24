@@ -5,8 +5,6 @@ _DEFAULT_SETTINGS = {
     'WIFI_SSID': 'Your_WiFi_SSID',
     'WIFI_PASSWD': 'Your_WiFi_password',
     'HOSTNAME': 'antswitch',
-    'I2C_SCL_PIN': 22,
-    'I2C_SDA_PIN': 21,
     'ANTENNA_NAMES': ('1', '2', '3', '4', '5', '6', '7', '8'),
 }
 
@@ -15,8 +13,6 @@ class Config:
     WIFI_SSID = _DEFAULT_SETTINGS['WIFI_SSID']
     WIFI_PASSWD = _DEFAULT_SETTINGS['WIFI_PASSWD']
     HOSTNAME = _DEFAULT_SETTINGS['HOSTNAME']
-    I2C_SCL_PIN = _DEFAULT_SETTINGS['I2C_SCL_PIN']
-    I2C_SDA_PIN = _DEFAULT_SETTINGS['I2C_SDA_PIN']
     ANTENNA_NAMES = _DEFAULT_SETTINGS['ANTENNA_NAMES']
     SETUP_AP_IP = '10.10.10.1'
 
@@ -30,8 +26,6 @@ _CONFIG_FIELDS = (
     'WIFI_SSID',
     'WIFI_PASSWD',
     'HOSTNAME',
-    'I2C_SCL_PIN',
-    'I2C_SDA_PIN',
     'ANTENNA_NAMES',
 )
 

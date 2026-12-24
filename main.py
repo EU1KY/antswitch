@@ -1,4 +1,3 @@
-from machine import I2C, Pin, PWM
 import machine
 from microdot_asyncio import Microdot, Response, redirect, send_file
 from microdot_utemplate import render_template
@@ -16,11 +15,7 @@ PORTAL_URL = 'http://{}/'.format(CFG.SETUP_AP_IP)
 app = Microdot()
 Response.default_content_type = 'text/html'
 
-i2c = None
 selected_button = 1
-if not SETUP_MODE:
-    i2c = I2C(0, scl=Pin(CFG.I2C_SCL_PIN), sda=Pin(CFG.I2C_SDA_PIN),
-              freq=400000)
 
 
 def current_settings():
@@ -34,8 +29,6 @@ def current_settings():
         'WIFI_SSID': ssid,
         'WIFI_PASSWD': password,
         'HOSTNAME': CFG.HOSTNAME,
-        'I2C_SCL_PIN': CFG.I2C_SCL_PIN,
-        'I2C_SDA_PIN': CFG.I2C_SDA_PIN,
         'ANTENNA_NAMES': tuple(CFG.ANTENNA_NAMES),
     }
 
@@ -111,19 +104,6 @@ def validate_settings(values):
             if error:
                 errors.append(error)
         values['ANTENNA_NAMES'] = tuple(normalized_names)
-
-    for name, label in (('I2C_SCL_PIN', 'SCL'), ('I2C_SDA_PIN', 'SDA')):
-        try:
-            pin = int(values[name])
-            values[name] = pin
-            if pin < 0 or pin > 48:
-                errors.append('The I2C {} pin must be between GPIO0 and GPIO48.'.format(
-                    label))
-        except (TypeError, ValueError):
-            errors.append('The I2C {} pin must be an integer.'.format(label))
-
-    if values['I2C_SCL_PIN'] == values['I2C_SDA_PIN']:
-        errors.append('The I2C SCL and SDA pins must be different.')
 
     return errors
 
@@ -229,8 +209,6 @@ if SETUP_MODE:
             'WIFI_SSID': form.get('wifi_ssid', ''),
             'WIFI_PASSWD': form.get('wifi_password', ''),
             'HOSTNAME': form.get('hostname', ''),
-            'I2C_SCL_PIN': form.get('i2c_scl_pin', '').strip(),
-            'I2C_SDA_PIN': form.get('i2c_sda_pin', '').strip(),
             'ANTENNA_NAMES': tuple(
                 form.get('antenna_name_{}'.format(number), '')
                 for number in range(1, 9)),
