@@ -405,6 +405,11 @@ else:
             websocket_clients.discard(ws)
 
 
+@app.route('/favicon.ico')
+def favicon(request):
+    return send_file('static/favicon.ico')
+
+
 # Static CSS/JS
 @app.route("/static/<path:path>")
 def static(request, path):

@@ -41,6 +41,8 @@ There is no `pyproject.toml`, `requirements.txt`, `package.json`, lockfile, or o
 - `templates/config.html` — setup-mode form, validation errors, and save/reboot confirmation.
 - `static/static.css` — static stylesheet, currently empty; page-specific styles are inline in the templates.
 - `static/favicon.svg` — antenna-switch favicon linked from both HTML pages.
+- `static/favicon.ico` — 32×32 ICO favicon served at `/favicon.ico` and linked from both HTML pages.
+- `static/apple-touch-icon.png` — 180×180 PNG Apple touch icon linked from both HTML pages.
 - `.kimi-code/skills/antswitch-firmware/SKILL.md` — project-specific development and verification guidance for Kimi Code.
 - `lib/microdot.py` — core Microdot request, response, routing, and server functionality.
 - `lib/microdot_asyncio.py` — asyncio Microdot implementation used by the application.
@@ -77,6 +79,7 @@ The HTTP application and setup-mode DNS task share the `uasyncio` event loop. Lo
 
 - `GET /` renders `templates/config.html` in setup mode and `templates/index.html` in normal mode. The normal route supplies eight button records containing numeric identifiers, HTML-escaped names from `CFG.ANTENNA_NAMES`, and selected-state flags from the shared `selected_button` variable, plus the HTML-escaped `CFG.HOSTNAME` and current station IP address for the page footer.
 - `POST /configure` exists only in setup mode. It validates and tests the submitted settings, writes `config.py` only after a successful Wi-Fi connection, and schedules a reset after saving.
+- `GET /favicon.ico` serves `static/favicon.ico` in both modes.
 - `GET /static/<path:path>` serves files beneath `static/` in both modes; paths containing `..` are rejected with a 404 response.
 - Unmatched setup-mode HTTP paths receive a 302 redirect to `PORTAL_URL`. This handles common operating-system captive-portal probes without maintaining a list of vendor-specific paths.
 - `WebSocket /ws` exists only in normal mode. The shared `selected_button` variable starts at `1`, retains the selection across connections, and is sent to each WebSocket client when it connects. Text messages `1` through `8` invoke their corresponding button handlers, which turn all button GPIOs off, turn on the GPIO assigned to the selected button, update `selected_button`, and log the selection. Other ordinary messages are converted with `str(data)` and sent back as acknowledgments. Rename requests use `rename:<number>:<name>`, reuse the setup name validation, save all current settings to `config.py`, update `CFG.ANTENNA_NAMES`, and broadcast `name:<number>:<name>` to connected clients after a successful save. Validation and save failures return `name-error:<number>:<message>` to the requesting client without changing the name.
