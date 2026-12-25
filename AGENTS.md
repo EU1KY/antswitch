@@ -74,7 +74,7 @@ The HTTP application and setup-mode DNS task or normal-mode worker share the `ua
 
 ### HTTP and WebSocket routes
 
-- `GET /` renders `templates/config.html` in setup mode and `templates/index.html` in normal mode. The normal route supplies eight button records containing numeric identifiers, HTML-escaped names from `CFG.ANTENNA_NAMES`, and selected-state flags from the shared `selected_button` variable.
+- `GET /` renders `templates/config.html` in setup mode and `templates/index.html` in normal mode. The normal route supplies eight button records containing numeric identifiers, HTML-escaped names from `CFG.ANTENNA_NAMES`, and selected-state flags from the shared `selected_button` variable, plus the HTML-escaped `CFG.HOSTNAME` and current station IP address for the page footer.
 - `POST /configure` exists only in setup mode. It validates and tests the submitted settings, writes `config.py` only after a successful Wi-Fi connection, and schedules a reset after saving.
 - `GET /static/<path:path>` serves files beneath `static/` in both modes; paths containing `..` are rejected with a 404 response.
 - Unmatched setup-mode HTTP paths receive a 302 redirect to `PORTAL_URL`. This handles common operating-system captive-portal probes without maintaining a list of vendor-specific paths.

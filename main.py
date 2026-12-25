@@ -273,7 +273,11 @@ else:
         for number, name in enumerate(CFG.ANTENNA_NAMES, 1):
             buttons.append({'number': number, 'name': html_escape(name),
                             'selected': number == selected_button})
-        return render_template('index.html', buttons=buttons)
+        station = network.WLAN(network.STA_IF)
+        return render_template(
+            'index.html', buttons=buttons,
+            hostname=html_escape(CFG.HOSTNAME),
+            ip_address=html_escape(station.ifconfig()[0]))
 
     @app.route('/reset_config')
     async def reset_config(request):

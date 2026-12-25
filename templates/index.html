@@ -90,6 +90,11 @@
             .name-status:empty {
                 display: none;
             }
+            footer {
+                color: #a0a0a0;
+                font-size: 0.75rem;
+                margin-top: 1rem;
+            }
             @media (max-width: 20rem) {
                 .button-grid {
                     grid-template-columns: repeat(2, 1fr);
@@ -113,6 +118,7 @@
             {% endfor %}
         </div>
         <p id="name-status" class="name-status" role="status" aria-live="polite"></p>
+        <footer>Host: {{ d['hostname'] }} &middot; IP: {{ d['ip_address'] }}</footer>
     </main>
     <script type="text/javascript">
         var config = { responsive: true };
