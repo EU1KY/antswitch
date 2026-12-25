@@ -40,6 +40,7 @@ There is no `pyproject.toml`, `requirements.txt`, `package.json`, lockfile, or o
 - `templates/index.html` — normal-mode root web page and all current browser-side WebSocket logic.
 - `templates/config.html` — setup-mode form, validation errors, and save/reboot confirmation.
 - `static/static.css` — static stylesheet, currently empty; page-specific styles are inline in the templates.
+- `static/favicon.svg` — antenna-switch favicon linked from both HTML pages.
 - `.kimi-code/skills/antswitch-firmware/SKILL.md` — project-specific development and verification guidance for Kimi Code.
 - `lib/microdot.py` — core Microdot request, response, routing, and server functionality.
 - `lib/microdot_asyncio.py` — asyncio Microdot implementation used by the application.
