@@ -89,7 +89,7 @@ The normal-mode browser builds a plain `ws://` URL from the current hostname and
 
 There are no repository-defined build, test, lint, formatting, or CI commands, and no automated test files. The full application cannot be run as an ordinary CPython program because its entry points depend on MicroPython hardware and networking modules.
 
-Deployment is manual to an ESP32-S3 board. No deployment tool, firmware version, or scripted procedure is specified in the repository. Preserve this runtime layout when copying files to the board:
+Deployment is manual to an ESP32-S3 board using `deploy.sh`. Run `bash deploy.sh` to copy the application with `mpremote`, remove generated template modules, and reset the board. No firmware version is specified in the repository. Preserve this runtime layout when copying files to the board:
 
 - `boot.py`, `main.py`, `config.py`, and `uftpd.py` at the filesystem root.
 - The vendored modules under `lib/`.
