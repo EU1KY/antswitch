@@ -4,7 +4,7 @@
 
 This repository contains antenna-switch firmware for an **ESP32-S3 running MicroPython**. It combines Wi-Fi startup, an open access-point setup mode for initially unconfigured devices, a background FTP server during normal operation, an asynchronous HTTP/WebSocket server, and browser-based web interfaces.
 
-The antenna-switch application has eight configurable antenna buttons whose WebSocket handlers select one GPIO output, turn off every other output, and record and log the selected button; `worker_task()` remains a TODO.
+The antenna-switch application has eight configurable antenna buttons whose WebSocket handlers select one GPIO output, turn off every other output, and record and log the selected button.
 
 The application code uses MicroPython Python, HTML, CSS, and inline browser JavaScript. The root project is released under the **Unlicense**; bundled third-party Python modules carry their own MIT license notices.
 
@@ -34,7 +34,7 @@ There is no `pyproject.toml`, `requirements.txt`, `package.json`, lockfile, or o
 ## Repository layout
 
 - `boot.py` — MicroPython boot entry point. Selects station mode or the initial open-AP setup mode based on `Config.is_configured()`.
-- `main.py` — application entry point. Declares mode-specific HTTP/WebSocket routes, validates and tests setup submissions, and runs the web server plus the setup-mode captive DNS server or normal-mode worker with `uasyncio`.
+- `main.py` — application entry point. Declares mode-specific HTTP/WebSocket routes, validates and tests setup submissions, and runs the web server plus the setup-mode captive DNS server with `uasyncio`.
 - `config.py` — Wi-Fi, hostname, antenna-name, and button-GPIO configuration, plus configuration-state detection and persistent source-file updates.
 - `uftpd.py` — third-party FTP server with project-specific behavior. Importing it calls `start(splash=True)` automatically.
 - `templates/index.html` — normal-mode root web page and all current browser-side WebSocket logic.
@@ -56,7 +56,7 @@ MicroPython executes `boot.py` and then `main.py` after a board reset.
 
 1. When `Config.is_configured()` is false, `boot.py` activates `network.WLAN(network.AP_IF)` as the open AP `antswitch-setup` using `network.AUTH_OPEN`.
 2. It configures `CFG.SETUP_AP_IP` as the AP address, gateway, and DHCP-advertised DNS server, enables garbage collection, and prints the AP network details.
-3. `main.py` sets `SETUP_MODE` and registers the setup and static-file routes plus a 404 handler that redirects to `PORTAL_URL`. FTP, the WebSocket route, and `worker_task()` are not started.
+3. `main.py` sets `SETUP_MODE` and registers the setup and static-file routes plus a 404 handler that redirects to `PORTAL_URL`. FTP and the WebSocket route are not started.
 4. `GET /` renders `templates/config.html`. `POST /configure` validates the SSID, password, DHCP hostname, all eight antenna names, and eight distinct integer button GPIO pins in the range 0 through 48. Each GPIO number field is displayed beside its antenna-name field.
 5. A nonblocking UDP DNS task answers A queries with the setup AP address so client connectivity checks resolve to the device. Their unmatched HTTP probe paths receive a 302 redirect to the configuration page. The DNS task shares the event loop with the HTTP server.
 6. After field validation, the configure handler activates the station interface alongside the AP and tries the submitted hostname, SSID, and password for up to 20 seconds, yielding to the event loop while waiting. It disconnects and deactivates the station interface afterward. Invalid fields or a failed connection redisplay the form without saving.
@@ -68,9 +68,9 @@ MicroPython executes `boot.py` and then `main.py` after a board reset.
 2. It busy-waits until `station.isconnected()` becomes true. There is no connection timeout, retry delay, access-point fallback, or error path for configured credentials that can no longer connect, so `main.py` is not reached while Wi-Fi remains disconnected.
 3. It prints `station.ifconfig()`, enables garbage collection, and imports `uftpd`, which immediately starts FTP listeners on active network interfaces.
 4. `main.py` initializes the eight `CFG.BUTTON_PINS` GPIOs as outputs with button 1 active and every other output off, then registers the normal HTTP and WebSocket routes. `Response.default_content_type` is `text/html`.
-5. `asyncio.run(__main())` gathers `server_main()` and `worker_task()`. The server listens on port 80 with Microdot debugging disabled; the worker currently sleeps for 0.1 seconds in an endless loop.
+5. `asyncio.run(__main())` runs `server_main()`. The server listens on port 80 with Microdot debugging disabled.
 
-The HTTP application and setup-mode DNS task or normal-mode worker share the `uasyncio` event loop. Long hardware operations added to async handlers or tasks must therefore cooperate with that loop. FTP runs independently through socket callback handlers installed by `uftpd.py`.
+The HTTP application and setup-mode DNS task share the `uasyncio` event loop. Long hardware operations added to async handlers or tasks must therefore cooperate with that loop. FTP runs independently through socket callback handlers installed by `uftpd.py`.
 
 ### HTTP and WebSocket routes
 

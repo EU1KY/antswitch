@@ -414,12 +414,6 @@ def static(request, path):
     return send_file("static/" + path)
 
 
-async def worker_task():
-    while True:
-        # TODO: implement worker task
-        await asyncio.sleep(0.1)
-
-
 async def server_main():
     await app.start_server(port=80, debug=False)
 
@@ -428,8 +422,6 @@ async def __main():
     tasks = [server_main()]
     if SETUP_MODE:
         tasks.append(dns_server_task())
-    else:
-        tasks.append(worker_task())
     await asyncio.gather(*tasks)
 
 
