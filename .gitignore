@@ -1,3 +1,5 @@
-.kimi-code/skills/deploy-local/
+.kimi-code/
 _config.py
 _deploy_local.sh
+doc/
+nul
