@@ -170,7 +170,12 @@
           }
         }
 
+        var clickSound = new Audio("static/sound.mp3");
+        clickSound.preload = "auto";
+
         function selectAntenna(number) {
+          clickSound.currentTime = 0;
+          clickSound.play().catch(function() {});
           if (websocket && websocket.readyState === WebSocket.OPEN) {
             updateSelectedButton(number);
             websocket.send(String(number));
