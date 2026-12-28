@@ -32,6 +32,7 @@ def current_settings():
         'HOSTNAME': CFG.HOSTNAME,
         'ANTENNA_NAMES': tuple(CFG.ANTENNA_NAMES),
         'BUTTON_PINS': tuple(CFG.BUTTON_PINS),
+        'SOUND_ENABLED': bool(CFG.SOUND_ENABLED),
     }
 
 
@@ -240,6 +241,7 @@ if SETUP_MODE:
             'BUTTON_PINS': tuple(
                 form.get('button_pin_{}'.format(number), '').strip()
                 for number in range(1, 9)),
+            'SOUND_ENABLED': bool(CFG.SOUND_ENABLED),
         }
         errors = validate_settings(values)
         if errors:
@@ -277,7 +279,8 @@ else:
         return render_template(
             'index.html', buttons=buttons,
             hostname=html_escape(CFG.HOSTNAME),
-            ip_address=html_escape(station.ifconfig()[0]))
+            ip_address=html_escape(station.ifconfig()[0]),
+            sound_enabled=bool(CFG.SOUND_ENABLED))
 
     @app.route('/reset_config')
     async def reset_config(request):
@@ -384,6 +387,27 @@ else:
             except OSError:
                 websocket_clients.discard(client)
 
+    async def change_sound(message, ws):
+        if message not in ('sound:0', 'sound:1'):
+            await ws.send('sound-error:Invalid sound setting request.')
+            return
+        enabled = message == 'sound:1'
+        values = current_settings()
+        values['SOUND_ENABLED'] = enabled
+        try:
+            save_settings(values)
+        except (OSError, ValueError) as exc:
+            await ws.send('sound-error:Could not save config.py: {}'.format(exc))
+            return
+        CFG.SOUND_ENABLED = enabled
+
+        response = 'sound:1' if enabled else 'sound:0'
+        for client in list(websocket_clients):
+            try:
+                await client.send(response)
+            except OSError:
+                websocket_clients.discard(client)
+
     # WebSocket request handler
     @app.route('/ws')
     @with_websocket
@@ -391,11 +415,15 @@ else:
         websocket_clients.add(ws)
         try:
             await ws.send(str(selected_button))
+            await ws.send('sound:1' if CFG.SOUND_ENABLED else 'sound:0')
             while True:
                 data = await ws.receive()
                 message = str(data)
                 if message.startswith('rename:'):
                     await rename_antenna(message, ws)
+                    continue
+                if message.startswith('sound:'):
+                    await change_sound(message, ws)
                     continue
                 handler = button_handlers.get(message)
                 if handler is not None:

@@ -7,6 +7,7 @@ _DEFAULT_SETTINGS = {
     'HOSTNAME': 'antswitch',
     'ANTENNA_NAMES': ('1', '2', '3', '4', '5', '6', '7', '8'),
     'BUTTON_PINS': (4, 5, 13, 14, 16, 17, 18, 21),
+    'SOUND_ENABLED': True,
 }
 
 
@@ -16,6 +17,7 @@ class Config:
     HOSTNAME = _DEFAULT_SETTINGS['HOSTNAME']
     ANTENNA_NAMES = _DEFAULT_SETTINGS['ANTENNA_NAMES']
     BUTTON_PINS = _DEFAULT_SETTINGS['BUTTON_PINS']
+    SOUND_ENABLED = _DEFAULT_SETTINGS['SOUND_ENABLED']
     SETUP_AP_IP = '10.10.10.1'
 
     @classmethod
@@ -30,6 +32,7 @@ _CONFIG_FIELDS = (
     'HOSTNAME',
     'ANTENNA_NAMES',
     'BUTTON_PINS',
+    'SOUND_ENABLED',
 )
 
 

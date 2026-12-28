@@ -93,6 +93,14 @@
             .name-status:empty {
                 display: none;
             }
+            .sound-control {
+                font-size: 0.9rem;
+                margin-top: 1rem;
+                text-align: center;
+            }
+            .sound-control label {
+                cursor: pointer;
+            }
             footer {
                 color: #a0a0a0;
                 font-size: 0.75rem;
@@ -121,6 +129,9 @@
             {% endfor %}
         </div>
         <p id="name-status" class="name-status" role="status" aria-live="polite"></p>
+        <div class="sound-control">
+            <label for="sound-enabled"><input id="sound-enabled" type="checkbox"{% if d['sound_enabled'] %} checked{% endif %} onchange="toggleSound()"> Sound</label>
+        </div>
         <footer>Host: {{ d['hostname'] }} &middot; IP: {{ d['ip_address'] }}</footer>
     </main>
     <script type="text/javascript">
@@ -172,13 +183,32 @@
 
         var clickSound = new Audio("static/sound.mp3");
         clickSound.preload = "auto";
+        var soundCheckbox = document.getElementById("sound-enabled");
+        var soundEnabled = soundCheckbox.checked;
 
         function selectAntenna(number) {
-          clickSound.currentTime = 0;
-          clickSound.play().catch(function() {});
+          if (soundEnabled) {
+            clickSound.currentTime = 0;
+            clickSound.play().catch(function() {});
+          }
           if (websocket && websocket.readyState === WebSocket.OPEN) {
             updateSelectedButton(number);
             websocket.send(String(number));
+          }
+        }
+
+        function toggleSound() {
+          var enabled = soundCheckbox.checked;
+          if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+            soundCheckbox.checked = soundEnabled;
+            showNameStatus("Wait for the WebSocket connection before changing sound settings.", true);
+            return;
+          }
+          try {
+            websocket.send("sound:" + (enabled ? "1" : "0"));
+          } catch (error) {
+            soundCheckbox.checked = soundEnabled;
+            showNameStatus("The sound setting could not be sent: " + error, true);
           }
         }
 
@@ -334,6 +364,16 @@
         function updateValues(data) {
           if (disconnectionDetected) {
             disconnectionDetected = false;
+          }
+          if (data === "sound:1" || data === "sound:0") {
+            soundEnabled = data === "sound:1";
+            soundCheckbox.checked = soundEnabled;
+            return;
+          }
+          if (data.indexOf("sound-error:") === 0) {
+            soundCheckbox.checked = soundEnabled;
+            showNameStatus(data.slice(11), true);
+            return;
           }
           if (data.indexOf("name-error:") === 0) {
             handleNameError(data);
